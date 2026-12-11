@@ -1,0 +1,15 @@
+def build_model(seed=42, n_jobs=8):
+    from xgboost import XGBClassifier
+
+    return XGBClassifier(
+        n_estimators=400,
+        learning_rate=0.03,
+        max_depth=6,
+        min_child_weight=20,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        reg_lambda=1,
+        random_state=seed,
+        n_jobs=n_jobs,
+        tree_method="hist",
+    )

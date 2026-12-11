@@ -1,0 +1,17 @@
+[Unit]
+Description=FTMO private virtual display
+After=network.target
+
+[Service]
+Type=simple
+User=ftmodeploy
+Group=ftmodeploy
+ExecStart=/bin/bash /opt/ftmo/scripts/start_xvfb.sh
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><title>FTMO Observer · Bảng điều khiển</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23242924'/%3E%3Ctext x='8' y='25' fill='white' font-family='serif' font-size='27'%3EF%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/ui/assets/console.css"><script src="/ui/assets/console.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#overview">Đi đến nội dung</a>
+<section id="login" class="login" hidden>
+  <form id="loginForm" class="login-panel">
+    <div class="brandmark">F<span>·</span></div><p class="eyebrow">FTMO OBSERVER / PRIVATE CONSOLE</p>
+    <h1>Mọi chuyển động.<br>Một góc nhìn.</h1>
+    <p>Theo dõi tài khoản, thị trường và quá trình học của bot. Chỉ xem dữ liệu — không cấp quyền giao dịch.</p>
+    <label for="viewerSecret">Khóa truy cập chỉ đọc</label>
+    <input id="viewerSecret" type="password" autocomplete="current-password" required maxlength="256">
+    <button class="primary" type="submit">Mở bảng điều khiển <span aria-hidden="true">→</span></button>
+    <p id="loginError" role="alert" class="error"></p>
+    <small>Kết nối qua SSH tunnel. Không dùng mật khẩu MT5, root hoặc khóa API của bot.</small>
+  </form>
+</section>
+<div id="app" class="app" hidden>
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><span class="brandmark">F<span>·</span></span><span>FTMO<span class="brand-sub">OBSERVER</span></span></a>
+    <p class="nav-caption">KHÔNG GIAN GIÁM SÁT</p>
+    <nav aria-label="Điều hướng chính">
+      <a href="#overview" class="active"><span>01</span>Tổng quan</a>
+      <a href="#markets"><span>02</span>Thị trường</a>
+      <a href="#models"><span>03</span>Mô hình ML</a>
+      <a href="#risk"><span>04</span>Rủi ro & rule</a>
+      <a href="#activity"><span>05</span>Nhật ký</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="tiny-dot"></span> Bảng theo dõi<p>Trạng thái đặt lệnh của robot hiển thị ở mục Tổng quan.</p><button id="logout" class="text-button">Đăng xuất →</button></div>
+  </aside>
+  <main>
+    <header class="topbar"><span>FTMO DEMO</span><div><span id="connection" class="badge">Đang kết nối</span><button id="zone" class="quiet" title="Đổi múi giờ hiển thị">UTC</button><button id="logoutTop" class="quiet">Thoát</button></div></header>
+    <section id="overview" class="section overview">
+      <div class="heading"><div><p class="eyebrow">THẤY RÕ TRƯỚC KHI HÀNH ĐỘNG</p><h1>Tổng quan vận hành<span class="title-dot">.</span></h1><p id="subtitle">Đang đọc dữ liệu từ server…</p></div><button id="refresh" class="quiet">Làm mới ↻</button></div>
+      <div id="networkError" class="notice danger" role="alert" hidden></div>
+      <div id="safety" class="notice"><span class="badge amber">DRY_RUN</span><p>Đang kiểm tra các khóa an toàn…</p><a href="#risk">Xem điều kiện →</a></div>
+      <div class="metrics" id="metrics" aria-live="polite"></div>
+      <section class="panel execution-panel" aria-labelledby="executionTitle"><div class="panel-head"><div><p class="eyebrow">AUTO EXECUTION CONTROL</p><h2 id="executionTitle">Trạng thái tự vào lệnh</h2></div><span id="executionBadge" class="badge">Đang kiểm tra</span></div><div id="executionDetails"></div><p id="executionNote" class="footnote"></p></section>
+    </section>
+    <div class="workspace-grid">
+      <section id="markets" class="panel market-panel">
+        <div class="panel-head"><div><p class="eyebrow">MARKET WATCH</p><h2>Nhịp thị trường</h2></div><span id="marketFreshness" class="badge">Chờ dữ liệu</span></div>
+        <div class="chart-controls"><div class="segmented" id="symbols" aria-label="Chọn mã"><button data-symbol="BTCUSD">BTCUSD</button><button data-symbol="XAUUSD" class="selected">XAUUSD</button><button data-symbol="USDJPY">USDJPY</button><button data-symbol="EURUSD">EURUSD</button></div><div class="segmented compact" id="frames" aria-label="Khung thời gian"><button data-frame="M15" class="selected">M15</button><button data-frame="H1">H1</button><button data-frame="H4">H4</button></div></div>
+        <div id="quote" class="quote"></div><p id="candleReadout" class="chart-readout">Chờ nến đã đóng từ MT5.</p>
+        <div class="chart-wrap"><canvas id="candles" role="img" aria-label="Biểu đồ nến OHLC từ MT5"></canvas><p id="chartEmpty" class="chart-empty" hidden>Chưa có dữ liệu nến cho khung này.</p></div>
+        <div class="chart-footer"><span>Nến đã đóng · Không phải tín hiệu đặt lệnh</span><span id="barAsOf"></span></div>
+        <details class="raw-bars"><summary>Xem dữ liệu OHLC gần nhất</summary><div class="table-scroll" id="barTable"></div></details>
+      </section>
+      <section class="panel account-panel"><div class="panel-head"><div><p class="eyebrow">ACCOUNT PULSE</p><h2>Tài khoản thực tế</h2></div><span id="accountFreshness" class="badge">Chờ MT5</span></div><div id="accountDetails"></div><div class="equity-heading"><span>Equity được ghi nhận</span><span id="equityRange"></span></div><canvas id="equity" role="img" aria-label="Equity quan sát kể từ khi bắt đầu ghi nhận"></canvas><p class="footnote">Chỉ các snapshot đã thu nhận, không mô phỏng lịch sử trước khi cài dashboard.</p></section>
+    </div>
+    <section id="pullbackPanel" class="panel execution-panel" hidden aria-labelledby="pullbackTitle">
+      <div class="panel-head"><h2 id="pullbackTitle">Điểm vào khi giá hồi</h2><span id="pullbackMode" class="badge"></span></div>
+      <p>H4 và H1 cùng hướng. Trên M15, chờ một nến đóng ngược hướng, rồi một nến đóng theo xu hướng lấy lại toàn bộ đoạn giá vừa mất.</p>
+      <p id="pullbackCounts"></p><p id="pullbackScans" class="footnote"></p>
+      <div id="pullbackSetups" class="table-scroll"></div>
+      <p class="footnote">Mỗi tín hiệu được theo dõi riêng bằng báo giá MT5 lấy mẫu. Giá có thể chạm mức dừng hoặc mục tiêu giữa hai lần lấy mẫu.</p>
+      <h3>Tần suất và kết quả trên dữ liệu lịch sử</h3>
+      <div id="pullbackHistory" class="table-scroll"></div><p id="pullbackPeriod" class="footnote"></p>
+    </section>
+    <section class="panel indicators"><div class="panel-head"><div><p class="eyebrow">STRATEGY LENS</p><h2>Bot đang nhìn thấy gì?</h2></div><span id="analysisTime" class="muted"></span></div><div id="regime" class="regime"></div><div id="features" class="feature-grid"></div><details><summary>Cách chiến thuật ra quyết định</summary><p>H4 xác định xu hướng bằng EMA20/50/200 và lọc ATR percentile. H1 kiểm tra EMA20/50 cùng RSI14. M15 kiểm tra EMA9/20, RSI và độ rộng nến. LightGBM và XGBoost chấm điểm ứng viên; chỉ xét khi xác suất ≥ 62%, EV ≥ 0,08R và chênh lệch model ≤ 0,12. TP = 0,60 ATR, SL = 0,45 ATR; không cố bắt đỉnh đáy.</p><p>Chỉ báo ở đây được tính từ nến cuối cùng đã đóng, còn spread là báo giá gần nhất được quan sát. Không có champion thì không hiển thị một xác suất giao dịch giả.</p></details></section>
+    <section id="models" class="section"><div class="section-heading"><div><p class="eyebrow">MODEL LAB</p><h2>Học từ dữ liệu. Chứng minh bằng kết quả.</h2></div><span class="badge">TRAIN ĐỊNH KỲ · KHÔNG TỰ DUYỆT</span></div><div id="modelCards" class="model-grid"></div><div class="learning-note"><strong>Không phải tự học từng tick.</strong><span>Dữ liệu được cập nhật từ MT5; worker kiểm tra mỗi 6 giờ. Model mới là ứng viên, không tự thay champion. AUC không phải tỷ lệ thắng; chưa có lệnh được chọn thì chưa đo được kỳ vọng của chiến thuật lọc.</span></div></section>
+    <div class="workspace-grid bottom-grid">
+      <section id="risk" class="panel"><div class="panel-head"><div><p class="eyebrow">GUARDRAILS</p><h2>Rủi ro & tuân thủ</h2></div><span id="riskBadge" class="badge amber">CHƯA ĐỦ ĐIỀU KIỆN AUTO</span></div><div id="riskLimits"></div><p class="footnote">P/L ngày được tính theo giờ Prague từ dữ liệu MT5. Tra cứu vốn ban đầu và giới hạn áp dụng cho tài khoản trong FTMO Account MetriX.</p><div id="blockers" class="blockers"></div><details open><summary>Những điểm chưa được kiểm chứng</summary><ul id="limitations" class="limitations"></ul></details><p class="source-links"><a href="https://ftmo.com/en/trading-objectives/" target="_blank" rel="noreferrer">Quy định FTMO ↗</a><a href="https://ftmo.com/en/forbidden-trading-practices/" target="_blank" rel="noreferrer">Hành vi bị cấm ↗</a></p></section>
+      <section class="panel"><div class="panel-head"><div><p class="eyebrow">ECONOMIC CALENDAR</p><h2>Lịch tin cần chú ý</h2></div><span class="badge">NGUỒN MT5</span></div><div id="news"></div><p class="footnote">Bot chặn trước/sau tin 10 phút. Tin chưa rõ giờ được chặn cả ngày broker. Các khoảng chặn này do bot áp dụng.</p></section>
+    </div>
+    <section id="operations" class="panel section">
+      <div class="panel-head"><div><p class="eyebrow">SESSIONS & OPERATOR NOTICES</p><h2>Phiên thị trường & cảnh báo vận hành</h2></div><span class="badge">MÚI GIỜ TỰ ĐỘNG / CÓ DST</span></div>
+      <div id="sessionContext" class="feature-grid"></div><p class="footnote">Khung giờ phiên chỉ là ngữ cảnh. BTC theo lịch symbol MT5, không mặc định 24/7. Không tự đổi chiến thuật theo tên phiên.</p>
+      <div id="operatingNotices"></div>
+      <details><summary>Nhập cảnh báo / xác nhận đã kiểm tra lịch bảo trì (cần khóa Admin riêng)</summary>
+        <p>Ghi chú không được AI tự hiểu thành lệnh. Chọn “Cấm mở lệnh” để áp dụng bộ chặn. Xác nhận kiểm tra lịch chỉ có hiệu lực tối đa 24 giờ; hết hạn thì BTC dừng mở lệnh mới. Không xóa SL hay đóng vị thế đang mở.</p>
+        <form id="noticeForm" class="notice-form">
+          <label>Mã<select id="noticeSymbol"><option>BTCUSD</option><option>XAUUSD</option><option>USDJPY</option><option>EURUSD</option><option value="*">Tất cả</option></select></label>
+          <label>Hành động<select id="noticeAction"><option value="BLOCK">Cấm mở lệnh</option><option value="NOTE">Chỉ lưu ý</option><option value="REVIEW">Đã kiểm tra tin / bảo trì</option></select></label>
+          <label>Bắt đầu (UTC)<input id="noticeStart" type="datetime-local" required></label>
+          <label>Kết thúc (UTC)<input id="noticeEnd" type="datetime-local" required></label>
+          <label>Nội dung<input id="noticeText" required minlength="8" maxlength="2000"></label>
+          <label>Nguồn thông tin<input id="noticeSource" required maxlength="1000" placeholder="FTMO Trading Updates / nguồn bạn đã kiểm tra"></label>
+          <label>Khóa Admin (không phải khóa xem)<input id="noticeAdmin" type="password" required autocomplete="off"></label>
+          <button type="submit">Lưu thông tin</button>
+        </form><p id="noticeResult" role="status"></p>
+      </details>
+    </section>
+    <section id="activity" class="panel section"><div class="panel-head"><div><p class="eyebrow">ACTIVITY JOURNAL</p><h2>Mỗi quyết định đều có lý do</h2></div><div class="segmented" id="journalTabs"><button data-tab="signals" class="selected">Tín hiệu</button><button data-tab="orders">Lệnh</button><button data-tab="positions">Vị thế MT5</button></div></div><div id="journal" class="table-scroll"></div></section>
+    <footer><span>FTMO OBSERVER · PRIVATE & READ-ONLY</span><span id="updated">Đang kết nối…</span></footer>
+  </main>
+</div>
+<div id="loading" class="boot" role="status">Đang kết nối bảng điều khiển…</div>
+</body></html>

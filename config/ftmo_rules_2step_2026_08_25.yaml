@@ -1,0 +1,8 @@
+profile_id: ftmo_2step_2026_08_25
+timezone: Europe/Prague
+challenge_profit_target_pct: 10
+verification_profit_target_pct: 5
+max_daily_loss_pct: 5
+max_loss_pct: 10
+min_trading_days: 4
+trading_period: unlimited

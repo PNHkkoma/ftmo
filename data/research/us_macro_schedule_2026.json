@@ -1,0 +1,71 @@
+{
+  "timezone": "America/New_York",
+  "coverage_start": "2025-11-26",
+  "coverage_end_exclusive": "2026-12-11",
+  "source_note": "Official published times. Historical schedule is reconstructed from public sources and is not an archive of when each schedule revision reached MT5.",
+  "sources": [
+    "https://www.bls.gov/schedule/2025/",
+    "https://www.bls.gov/schedule/2026/",
+    "https://www.bls.gov/bls/2025-lapse-revised-release-dates.htm",
+    "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240809a.htm"
+  ],
+  "series": {
+    "CPI": {
+      "local_times": [
+        "08:30"
+      ],
+      "dates": [
+        "2025-12-18",
+        "2026-01-13",
+        "2026-02-13",
+        "2026-03-11",
+        "2026-04-10",
+        "2026-05-12",
+        "2026-06-10",
+        "2026-07-14",
+        "2026-08-12",
+        "2026-09-11",
+        "2026-10-14",
+        "2026-11-10",
+        "2026-12-10"
+      ]
+    },
+    "NFP": {
+      "local_times": [
+        "08:30"
+      ],
+      "dates": [
+        "2025-12-16",
+        "2026-01-09",
+        "2026-02-11",
+        "2026-03-06",
+        "2026-04-03",
+        "2026-05-08",
+        "2026-06-05",
+        "2026-07-02",
+        "2026-08-07",
+        "2026-09-04",
+        "2026-10-02",
+        "2026-11-06",
+        "2026-12-04"
+      ]
+    },
+    "FOMC": {
+      "local_times": [
+        "14:00",
+        "14:30"
+      ],
+      "dates": [
+        "2025-12-10",
+        "2026-01-28",
+        "2026-03-18",
+        "2026-04-29",
+        "2026-06-17",
+        "2026-07-29",
+        "2026-09-16",
+        "2026-10-28",
+        "2026-12-09"
+      ]
+    }
+  }
+}

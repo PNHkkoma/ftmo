@@ -1,0 +1,1 @@
+"""FTMO Swing Bot backend."""

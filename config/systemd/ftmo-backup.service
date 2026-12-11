@@ -1,0 +1,12 @@
+[Unit]
+Description=FTMO local database and runtime backup
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ftmodeploy
+Group=ftmodeploy
+WorkingDirectory=/opt/ftmo
+ExecStart=/bin/bash /opt/ftmo/scripts/backup.sh
+UMask=0077
+TimeoutStartSec=1800

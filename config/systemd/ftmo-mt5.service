@@ -1,0 +1,29 @@
+[Unit]
+Description=FTMO MT5 terminal in Wine (demo collection only by default)
+Wants=network-online.target ftmo-desktop.service
+Requires=ftmo-display.service
+After=network-online.target ftmo-desktop.service ftmo-display.service
+PartOf=ftmo-display.service
+ConditionPathExists=/home/ftmodeploy/.mt5/drive_c/MT5/terminal64.exe
+
+[Service]
+Type=simple
+User=ftmodeploy
+Group=ftmodeploy
+Environment=DISPLAY=:99
+Environment=XAUTHORITY=/home/ftmodeploy/.vnc/Xauthority
+Environment=WINEPREFIX=/home/ftmodeploy/.mt5
+Environment=WINEDEBUG=-all
+WorkingDirectory=/home/ftmodeploy/.mt5/drive_c/MT5
+ExecStart=/usr/bin/wine /home/ftmodeploy/.mt5/drive_c/MT5/terminal64.exe /portable /profile:FTMO-DEMO
+ExecStop=/bin/bash /opt/ftmo/scripts/stop_mt5.sh
+Restart=always
+RestartSec=15
+TimeoutStopSec=30
+KillMode=control-group
+UMask=0077
+MemoryMax=8G
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target
