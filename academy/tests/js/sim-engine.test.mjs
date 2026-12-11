@@ -1,0 +1,185 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PaperAccount } from '../../app/static/js/sim-engine.js';
+
+function approx(actual, expected, eps = 1e-6, msg = '') {
+  assert.ok(
+    Math.abs(actual - expected) <= eps,
+    `${msg} kỳ vọng ${expected}, thực tế ${actual}`
+  );
+}
+
+test('Lệnh mua khớp ở ask = close + spread/2 + trượt giá', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0.4, slippage: 0.2 });
+  approx(pos.openPrice, 2000.4);
+  approx(pos.margin, (2000.4 * 100 * 1) / 100);
+  approx(acc.marginUsed, 2000.4);
+  assert.equal(acc.positions.length, 1);
+});
+
+test('Lệnh bán khớp ở bid = close − spread/2 − trượt giá', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'sell', lots: 1, price: 2000, spread: 0.4, slippage: 0.2 });
+  approx(pos.openPrice, 1999.6);
+});
+
+test('Margin theo quy ước: giá × 100 × lot / đòn bẩy', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 200 });
+  const pos = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  approx(pos.margin, (2000 * 100 * 1) / 200);
+  approx(acc.marginUsed, 1000);
+});
+
+test('Lãi/lỗ mua = (giá đóng − giá mở) × 100 × lot', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  const pnl = acc.close(pos.id, 2010);
+  approx(pnl, 1000);
+  approx(acc.balance, 11000);
+});
+
+test('Lãi/lỗ bán ngược chiều và tính spread khi đóng lệnh', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0.4 });
+  const pnl = acc.close(pos.id, 2000, { spread: 0.4 });
+  approx(pnl, -40);
+  approx(acc.balance, 9960);
+});
+
+test('Bán lãi khi giá giảm', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'sell', lots: 1, price: 2000, spread: 0 });
+  const pnl = acc.close(pos.id, 1980);
+  approx(pnl, 2000);
+  approx(acc.balance, 12000);
+});
+
+test('Equity, margin level và free margin theo giá hiện tại', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0.4 });
+  acc.mark(2000, 0.4);
+  approx(acc.floatingPnlTotal, -40);
+  approx(acc.equity, 9960);
+  const level = acc.marginLevel;
+  assert.ok(Math.abs(level - (9960 / 2000.2) * 100) < 1e-6);
+  approx(acc.freeMargin, 9960 - 2000.2);
+  acc.mark(2100, 0);
+  assert.ok(acc.equity > 10000);
+});
+
+test('SL/TP kiểm bằng high/low của nến kế tiếp', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990, tp: 2020 });
+  acc.onBar({ t: 1, o: 2005, h: 2015, l: 1995, c: 2010 });
+  assert.equal(acc.positions.length, 1);
+  acc.onBar({ t: 2, o: 2010, h: 2025, l: 1985, c: 2022 });
+  assert.equal(acc.positions.length, 0);
+  assert.equal(acc.closedTrades.length, 1);
+  assert.equal(acc.closedTrades[0].reason, 'sl');
+  approx(acc.closedTrades[0].closePrice, 1990);
+  approx(acc.balance, 9000);
+});
+
+test('TP chạm khi chỉ TP được chạm', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990, tp: 2020 });
+  acc.onBar({ t: 1, o: 2005, h: 2021, l: 1995, c: 2018 });
+  assert.equal(acc.positions.length, 0);
+  assert.equal(acc.closedTrades[0].reason, 'tp');
+  approx(acc.closedTrades[0].closePrice, 2020);
+  approx(acc.balance, 12000);
+});
+
+test('Bán: SL chạm trước TP khi cả hai cùng vượt qua trong một nến', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'sell', lots: 1, price: 2000, spread: 0, sl: 2010, tp: 1980 });
+  acc.onBar({ t: 1, o: 2005, h: 2015, l: 1975, c: 2000 });
+  assert.equal(acc.closedTrades[0].reason, 'sl');
+  approx(acc.closedTrades[0].closePrice, 2010);
+  approx(acc.balance, 9000);
+});
+
+test('Stop out khi margin level dưới 50%: đóng lệnh lỗ nhất', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  acc.onBar({ t: 1, o: 1950, h: 1960, l: 1900, c: 1905 });
+  assert.equal(acc.positions.length, 0);
+  assert.equal(acc.closedTrades.length, 1);
+  assert.equal(acc.closedTrades[0].reason, 'stop_out');
+  approx(acc.balance, 500);
+  assert.equal(acc.marginLevel, null);
+});
+
+test('Không đủ margin thì từ chối mở lệnh', () => {
+  const acc = new PaperAccount({ balance: 1000, leverage: 100 });
+  assert.throws(() => acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 }), /Không đủ margin/);
+  assert.equal(acc.positions.length, 0);
+});
+
+test('Lỗi kỷ luật: không đặt SL', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  assert.equal(acc.stats.errors.noSl, 1);
+});
+
+test('Lỗi kỷ luật: rủi ro vượt 2% số dư mỗi lệnh', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1980 });
+  assert.equal(acc.stats.errors.riskOver2, 1);
+  acc.open({ side: 'buy', lots: 0.1, price: 2000, spread: 0, sl: 1999 });
+  assert.equal(acc.stats.errors.riskOver2, 1);
+});
+
+test('Lỗi kỷ luật: nhồi lệnh ngược hướng khi đang lỗ', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  acc.mark(1990);
+  acc.open({ side: 'sell', lots: 1, price: 1990, spread: 0 });
+  assert.equal(acc.stats.errors.revenge, 1);
+  acc.open({ side: 'sell', lots: 1, price: 1990, spread: 0, sl: 2000 });
+  assert.equal(acc.stats.errors.revenge, 2);
+});
+
+test('Thống kê: số lệnh, tỷ lệ thắng, lãi/lỗ, drawdown lớn nhất', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const p1 = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990, tp: 2020 });
+  acc.onBar({ t: 1, o: 2010, h: 2025, l: 2005, c: 2020 });
+  approx(acc.balance, 12000);
+  const p2 = acc.open({ side: 'buy', lots: 1, price: 12000, spread: 0, sl: 11995, tp: 12100 });
+  acc.onBar({ t: 2, o: 11999, h: 12001, l: 11990, c: 11995 });
+  approx(acc.balance, 11500);
+  const st = acc.stats;
+  assert.equal(st.trades, 2);
+  assert.equal(st.wins, 1);
+  assert.equal(st.losses, 1);
+  approx(st.winRate, 50);
+  approx(st.pnl, 1500);
+  approx(st.maxDrawdown, 500);
+  approx(acc.closedTrades[0].pnl, 2000);
+  approx(acc.closedTrades[1].pnl, -500);
+});
+
+test('reset() trả tài khoản về trạng thái ban đầu', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  acc.close(1, 2010);
+  acc.reset();
+  approx(acc.balance, 10000);
+  assert.equal(acc.positions.length, 0);
+  assert.equal(acc.closedTrades.length, 0);
+  const st = acc.stats;
+  assert.equal(st.trades, 0);
+  assert.equal(st.errors.noSl, 0);
+  assert.equal(st.errors.riskOver2, 0);
+  assert.equal(st.errors.revenge, 0);
+});
+
+test('Đầu vào không hợp lệ bị từ chối', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  assert.throws(() => acc.open({ side: 'x', lots: 1, price: 2000 }), /buy/);
+  assert.throws(() => acc.open({ side: 'buy', lots: 0, price: 2000 }), /Khối lượng/);
+  assert.throws(() => acc.open({ side: 'buy', lots: 1, price: -5 }), /Giá/);
+  assert.throws(() => acc.close(999, 2000), /Không tìm thấy lệnh/);
+  assert.throws(() => acc.onBar({ t: 1, o: 1, h: 2, l: 0, c: -1 }), /Nến/);
+});

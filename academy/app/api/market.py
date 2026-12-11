@@ -13,6 +13,8 @@ limiter = RateLimiter(limit=PRICE_LIMIT_PER_MINUTE, window_seconds=60.0)
 
 Timeframe = Literal["M15", "H1", "H4", "D1"]
 Regime = Literal["auto", "trend_up", "trend_down", "range", "volatile"]
+Source = Literal["sim", "real"]
+Window = Literal["latest", "random"]
 
 
 def _enforce_rate_limit(request: Request) -> None:
@@ -36,11 +38,22 @@ def api_history(
     bars: int = Query(default=200, ge=50, le=2000),
     seed: int = Query(default=0, ge=0, le=2147483647),
     regime: Regime = Query(default="auto"),
+    source: Source = Query(default="sim"),
+    window: Window = Query(default="latest"),
 ) -> dict:
-    bars_list, source, simulated = market_data.load_history(timeframe, bars, seed, regime)
+    result = market_data.load_history_with_source(
+        timeframe, bars, seed, regime, source=source, window=window
+    )
     return {
         "timeframe": timeframe,
-        "simulated": simulated,
-        "source": source,
-        "bars": bars_list,
+        "simulated": result["simulated"],
+        "source": result["source"],
+        "notice": result["notice"],
+        "period": result["period"],
+        "bars": result["bars"],
     }
+
+
+@router.get("/api/market/sources")
+def api_market_sources() -> dict:
+    return market_data.real_sources()

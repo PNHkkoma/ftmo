@@ -36,7 +36,8 @@ academy/
     static/js/indicators.js  # bản JS của sma/ema/rsi/macd/bollinger/atr cho overlay
     static/js/sim-engine.js  # PaperAccount: số dư, lệnh, SL/TP, margin, lãi/lỗ, spread, trượt giá; dùng chung cho Demo và Giả lập
     static/js/storage.js     # đọc/ghi localStorage có kiểm lỗi JSON
-    static/js/lessons-data.js # nội dung học + quiz (export const CHAPTERS)
+    static/js/lessons-data.js # gộp chương: export CHAPTERS, ALL_LESSONS, findLesson(id)
+    static/js/lessons/ch1.js … ch6.js # mỗi file export default {id,title,summary,lessons[],quiz[]}
     static/js/pages/home.js, learn.js, track.js, demo.js, analysis.js, scenarios.js
   tests/                  # pytest cho mọi service và route
 ```
@@ -61,6 +62,8 @@ academy/
 - **T4 — Học + Theo dõi** (GLM-5.2): `js/pages/learn.js`, `js/pages/track.js` (+ CSS nối thêm vào cuối `app.css` trong khối chú thích `/* learn+track */`). Đúng B3, C1–C4.
 - **T5 — Demo + Giả lập** (GLM-5.3): `services/scenarios.py`, `api/scenarios.py`, `tests/test_scenarios.py`, `js/pages/demo.js`, `js/pages/scenarios.js` (+ CSS khối `/* demo+scenarios */`). Đúng D1–D2, F1–F2.
 - **T6 — Phân tích** (GLM-5.2): `services/analysis.py`, `api/analysis.py`, `tests/test_analysis.py`, `js/pages/analysis.js` (+ CSS khối `/* analysis */`). Đúng E1–E3.
+- **T8 — Luyện tín hiệu** (GLM-5.3): `services/signals.py`, `api/signals.py`, `tests/test_signals.py`, `js/pages/drill.js`, `css/drill.css`, `academy/tests/js/drill.test.mjs`. Đúng H1–H4. API: `GET /api/signals/types` → `[{"id","name","description","bias":"long|short|none"}]`; `GET /api/signals/drill?type=<id>|random&seed=int` → `{"id","type","name","timeframe","bars":[... tới nến tín hiệu],"future":[... 30–60 nến tiếp],"signal_index":int,"atr":float,"correct":"buy|sell|stand_aside","zone":{"from_index","to_index","price_low","price_high"},"explanation":str,"checklist":[str]}`. Route `#/luyen-tin-hieu` (Opus gắn sẵn vào menu và router).
+- **T9 — Dữ liệu giá thật XAU/USD** (GLM-5.3, sau T6): server có `data/market/XAUUSD_{M15,H1,H4,D1}.csv` xuất từ MT5 (cột `time` unix giây, `open,high,low,close,volume`; M15 từ 2022, H1 từ 2010, H4 từ 2004, D1 từ 2010). Sửa `services/market_data.py`, `api/market.py`, `tests/test_market.py`: `/api/history` thêm `source=sim|real` (mặc định `sim`) và `window=latest|random` (mặc định `latest`). `real`+`latest` → N nến mới nhất; `real`+`random` → một đoạn N nến liên tiếp chọn tất định theo seed trong lịch sử. Phản hồi thêm `"period":{"from":ISO,"to":ISO}`. Đọc CSV một lần rồi cache theo (đường dẫn, mtime). Không có CSV mà xin `real` → trả dữ liệu mô phỏng kèm `simulated:true` và `"notice"` giải thích. Thêm `GET /api/market/sources` → `{"real_available":{"M15":bool,...},"ranges":{...}}`. `POST /api/analysis` nhận thêm `source` như trên. Frontend: `demo.js` và `analysis.js` thêm lựa chọn "Dữ liệu: Mô phỏng / Giá thật XAU/USD (MT5)" (ẩn nếu server không có), hiện khoảng thời gian thật của đoạn đang luyện, giữ nhãn mô phỏng khi là mô phỏng.
 - **T7 — Gỡ chiến lược cũ** (Opus làm): xóa `backend/`, `backtest/`, `mt5/`, `models/`, script giao dịch, systemd MT5; viết lại `docker-compose.yml`, `Caddyfile`, `scripts/deploy.sh`, `README.md`, `.env.example`, `Makefile`.
 
 Thứ tự: T1, T2, T3 song song → T4, T5, T6 song song → T7 → thanh tra Gemini → sửa → deploy.

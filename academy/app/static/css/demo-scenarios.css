@@ -1,0 +1,248 @@
+/* demo-scenarios — CSS cho Demo huấn luyện (T5) và Giả lập tình huống (T5).
+   Dùng chung ngôn ngữ thiết kế của app.css: giấy trắng, bo góc 10px, xanh #346538, vàng #b8860b. */
+
+.hidden { display: none !important; }
+
+.pos { color: var(--green); }
+.neg { color: var(--red); }
+
+/* ---- Bàn giao dịch: biểu đồ + cột bên phải ---- */
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+}
+
+.desk-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.desk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.desk-chart { height: 380px; }
+
+.desk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.desk-progress { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.desk-progressbar {
+  flex: 1 1 120px;
+  height: 8px;
+  min-width: 80px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.desk-progressbar-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--gold), #d4a017);
+  transition: width 0.25s ease;
+}
+
+.desk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 10px;
+}
+
+.desk-controls select { width: auto; padding: 5px 8px; font-size: 13px; }
+
+.desk-ma {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  margin-left: auto;
+}
+.desk-ma input { width: auto; }
+
+/* ---- Bảng chỉ số tài khoản ---- */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-cell {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+.stat-cell span { display: block; font-size: 11.5px; color: var(--ink-faint); }
+.stat-cell b {
+  display: block;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Panel đặt lệnh ---- */
+
+.side-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.side-btn {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.side-btn.buy.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.side-btn.sell.active {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+.order-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 10px;
+}
+
+.risk-hint { min-height: 20px; margin: 6px 0 10px; }
+
+.js-submit.sell-active {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.js-submit.sell-active:hover { background: #8f3628; }
+
+.desk-price { margin: 10px 0 0; }
+
+.disabled { opacity: 0.55; pointer-events: none; }
+
+/* ---- Lệnh đang mở / đã đóng ---- */
+
+.desk-subhead { margin: 16px 0 8px; font-size: 15px; }
+
+.mini-table .table { font-size: 13px; }
+.mini-table .table th,
+.mini-table .table td { padding: 6px 8px; }
+
+.summary-errors li { margin-bottom: 4px; }
+
+/* ---- Sự kiện (Giả lập) ---- */
+
+.event-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.event-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  background: var(--gold-soft);
+  border: 1px solid #e4d3a6;
+  border-radius: 8px;
+  font-size: 13.5px;
+}
+
+.ev-bar {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: #8a6508;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.event-item.new { animation: evpop 0.45s ease; }
+
+@keyframes evpop {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-item.new { animation: none; }
+  .desk-progressbar-fill { transition: none; }
+}
+
+/* ---- Trang Giả lập: đầu trang chi tiết + debrief ---- */
+
+.scn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.scn-card .scn-result { margin: 10px 0 0; }
+
+.scn-debrief {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.debrief-list li { margin-bottom: 6px; }
+
+/* ---- Responsive ---- */
+
+@media (max-width: 960px) {
+  .desk { grid-template-columns: 1fr; }
+  .desk-chart { height: 300px; }
+}
+
+@media (max-width: 480px) {
+  .desk-chart { height: 240px; }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desk-controls .btn { flex: 1 1 auto; }
+  .desk-ma { margin-left: 0; }
+}

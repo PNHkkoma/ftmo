@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import analysis, health, market, scenarios
+from app.api import analysis, health, market, scenarios, signals
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -30,6 +30,17 @@ app.include_router(health.router)
 app.include_router(market.router)
 app.include_router(scenarios.router)
 app.include_router(analysis.router)
+app.include_router(signals.router)
+
+
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    # Trang/asset luôn được trình duyệt kiểm tra lại (ETag) để bản cập nhật hiện ngay.
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
 

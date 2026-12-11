@@ -27,7 +27,7 @@ Mở http://127.0.0.1:8000.
 ```powershell
 python -m pytest -q academy/tests
 python -m ruff check academy
-node --test academy/tests/js/
+node --test "academy/tests/js/*.test.mjs"
 ```
 
 ## Triển khai (Docker)

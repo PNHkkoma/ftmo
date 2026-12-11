@@ -1,0 +1,9 @@
+# ĐỂ SAU — Góp ý S3 (không chặn phát hành)
+
+1. **`ch2.js` (`ch2-l4` dòng 98 vs `ch2-l6` dòng 152):** `ch2-l4` ghi điểm chuyển ngày là `04:00–05:00 sáng` (theo giờ hè), còn `ch2-l6` ghi giờ nghỉ hằng ngày là `05:00–06:00 sáng` (theo giờ đông). Nên ghi thống nhất hoặc chú thích rõ `04:00–05:00 (hè) / 05:00–06:00 (đông)` ở cả hai chỗ để người mới không bối rối.
+2. **`ch2.js` (`ch2-l6` dòng 166):** Từ `"gàn"` trong `"giá dễ di chuyển 'gàn' rồi bật ngược"` không tự nhiên về ngữ nghĩa tiếng Việt; nên đổi thành `"giật"` hoặc `"giằng"`.
+3. **`ch3.js` (toàn chương):** Đang dùng dấu chấm thập phân (`.`) kiểu Anh (`2329.4`, `0.08`, `10.50 USD`) trong khi 5 chương còn lại (`ch1`, `ch2`, `ch4`, `ch5`, `ch6`) và bộ định dạng giao diện `vi-VN` dùng dấu phẩy thập phân (`,`). Nên đồng bộ về dấu phẩy để người mới không nhầm hàng nghìn với thập phân.
+4. **`ch4.js` (`ch4-l3` dòng 112):** Dùng `'Fed "dove" hơn kỳ vọng'` thay vì tính từ `"dovish"` như đã định nghĩa ở `ch4-l2`.
+5. **`ch1.js` (`ch1-l4` dòng 138):** Nêu nhẫn trơn 24K *"thấp hơn miếng SJC vài trăm nghìn đến hơn 1 triệu đồng/lượng"* là hơi hẹp so với nhiều giai đoạn thực tế 2024–2026 (có lúc chênh vài triệu đồng/lượng); có thể diễn đạt linh hoạt hơn.
+6. **`academy/app/services/indicators.py` (dòng 132) vs `academy/app/static/js/indicators.js` (dòng 122):** Backend tính `atr` khởi đầu từ `true_ranges[:period]` (gồm `tr[0]`, có giá trị đầu tại index `period - 1`), còn frontend bỏ `tr[0]` (`i = 1..p`) và đặt giá trị đầu tại index `period`. Nên đồng bộ công thức giữa Python và JS.
+7. **`academy/app/static/js/pages/track.js` (dòng 128):** Ô thống kê `"Kỳ vọng / lệnh"` đang hiển thị theo USD/lệnh (`totalPnl / count`), trong khi giáo trình `ch5-l4` định nghĩa expectancy theo đơn vị `R` (`% thắng × R thắng TB − % thua × R thua TB`). Nên hiển thị thêm kỳ vọng theo `R` (với các lệnh có nhập SL) để khớp nội dung học.

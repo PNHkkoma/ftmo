@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gold Academy — Học giao dịch vàng từ số 0</title>
+  <meta name="description" content="Gold Academy: lộ trình học đầu tư và giao dịch vàng XAU/USD dành cho người mới, với biểu đồ, demo giao dịch giấy và phân tích như chuyên gia. Dữ liệu mang tính giáo dục, không phải khuyến nghị đầu tư.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b8860b'/%3E%3Ctext x='16' y='21' font-size='13' text-anchor='middle' fill='white' font-family='Georgia'%3EAu%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/learn-track.css">
+  <link rel="stylesheet" href="/static/css/demo-scenarios.css">
+  <link rel="stylesheet" href="/static/css/analysis.css">
+  <link rel="stylesheet" href="/static/css/drill.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">Tới nội dung chính</a>
+  <div class="app-shell" id="app-shell">
+    <header class="topbar">
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Mở menu điều hướng" aria-expanded="false" aria-controls="sidebar">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <a class="brand" href="#/tong-quan"><span class="brand-mark" aria-hidden="true">Au</span><span class="brand-name">Gold Academy</span></a>
+      <div id="topbar-price" class="topbar-price" role="button" tabindex="0" aria-live="polite" aria-label="Giá vàng thế giới, bấm để làm mới" title="Đang tải giá vàng…">
+        <span class="price-placeholder">Đang tải giá…</span>
+      </div>
+    </header>
+    <div class="layout">
+      <aside class="sidebar" id="sidebar">
+        <nav class="nav" aria-label="Điều hướng chính">
+          <a href="#/tong-quan" data-route="home">Tổng quan</a>
+          <a href="#/hoc" data-route="learn">Học</a>
+          <a href="#/theo-doi" data-route="track">Theo dõi</a>
+          <a href="#/demo" data-route="demo">Demo huấn luyện</a>
+          <a href="#/phan-tich" data-route="analysis">Phân tích</a>
+          <a href="#/luyen-tin-hieu" data-route="drill">Luyện tín hiệu</a>
+          <a href="#/gia-lap" data-route="scenarios">Giả lập</a>
+        </nav>
+        <p class="sidebar-note">Biểu đồ luyện tập và tài khoản là mô phỏng (riêng giá vàng thế giới ở thanh trên là giá thật). Nội dung mang tính giáo dục, không phải khuyến nghị đầu tư.</p>
+      </aside>
+      <main id="view" class="view" tabindex="-1">
+        <div class="page-loading">Đang tải…</div>
+      </main>
+    </div>
+    <footer class="footer">
+      Gold Academy — nội dung và dữ liệu mang tính giáo dục, không phải khuyến nghị đầu tư.
+    </footer>
+  </div>
+  <noscript>
+    <p style="padding:16px;text-align:center">Trang này cần bật JavaScript để hoạt động.</p>
+  </noscript>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

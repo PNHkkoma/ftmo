@@ -8,7 +8,7 @@ run:
 
 test:
 	python -m pytest -q academy/tests
-	node --test academy/tests/js/
+	node --test "academy/tests/js/*.test.mjs"
 
 lint:
 	python -m ruff check academy

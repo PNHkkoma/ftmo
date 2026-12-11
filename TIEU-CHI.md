@@ -32,6 +32,17 @@ Mỗi dòng dưới đây kiểm được bằng ĐẠT / KHÔNG ĐẠT.
 - F1. Ít nhất 12 tình huống, chia 4 mức: Dễ, Trung bình, Khó, Siêu kỳ lạ. Mức Siêu kỳ lạ có ít nhất 4 tình huống (ví dụ: flash crash, gap cuối tuần, spread giãn cực lớn, trượt giá khi tin ra, giá đi ngang chết, biến động hai chiều điên loạn).
 - F2. Mỗi tình huống có bối cảnh, dữ liệu giá sinh tất định theo seed (chạy lại ra cùng kết quả), cho phép giao dịch như Demo, và có phần rút kinh nghiệm sau khi kết thúc.
 
+## H. Luyện tín hiệu thực chiến (bổ sung theo yêu cầu chủ dự án 12/12)
+- H1. Trang "Luyện tín hiệu": mỗi bài là một biểu đồ cắt tại thời điểm có tín hiệu (ví dụ: phá vỡ và test lại, nến pin bar tại hỗ trợ, phân kỳ RSI, kéo về EMA trong xu hướng, giao cắt MACD, bóp Bollinger rồi bung, phá vỡ giả, tín hiệu xấu nên đứng ngoài). Có ít nhất 10 loại tín hiệu, mỗi loại sinh được vô hạn đề theo seed.
+- H2. Người học chọn Mua / Bán / Đứng ngoài, đặt SL và TP (có gợi ý theo ATR), có đồng hồ đếm ngược tùy chọn. Sau khi chọn, biểu đồ phát nốt phần tương lai, hiện kết quả theo R, giải thích vì sao tín hiệu đúng/sai, chỉ ra trên biểu đồ vùng tín hiệu.
+- H3. Có điểm, chuỗi đúng, độ chính xác theo từng loại tín hiệu (lưu trình duyệt), và chế độ "nhanh 10 đề" để luyện thực chiến trong vài phút.
+- H4. Tín hiệu được sinh đúng định nghĩa (test tự động kiểm: phân kỳ RSI thật sự có đỉnh giá cao hơn và đỉnh RSI thấp hơn; phá vỡ thật sự đóng cửa vượt mức…). Kết quả không bị gian lận: tương lai sinh ngẫu nhiên có xác suất hợp lý, không phải tín hiệu nào cũng thắng.
+
+## I. Độ chính xác kiến thức và trải nghiệm người mới
+- I1. Mọi con số, công thức, định nghĩa trong bài học và giải thích đúng về mặt chuyên môn (ví dụ: 1 oz troy = 31,1035 g; 1 lượng = 37,5 g; XAU/USD 1 lot = 100 oz; cách tính margin, pip value, RSI 14, MACD 12/26/9, Bollinger 20/2, Fibonacci 38,2/50/61,8). Thanh tra kiểm từng chương; mỗi lỗi kiến thức là S2, lỗi gây hiểu sai nghiêm trọng về rủi ro là S1.
+- I2. Người mới không cần biết trước: thuật ngữ lần đầu xuất hiện có giải thích ngắn; mỗi trang thực hành có hướng dẫn "bắt đầu thế nào" ngắn gọn.
+- I3. Dễ nhìn, trực quan: biểu đồ rõ ràng, màu tăng/giảm nhất quán, cỡ chữ ≥ 14px nội dung chính trên mobile, các nút thao tác chính chạm được (≥ 40px) trên 375px, chuyển trang không giật, không có chữ tiếng Việt bị lỗi mã hóa.
+
 ## G. Chất lượng chung
 - G1. `python -m pytest -q academy/tests` qua; `python -m ruff check academy` sạch; mọi file JS qua `node --check`.
 - G2. Hiển thị đúng ở chiều rộng 375px và 1440px: không tràn ngang, chữ đọc được, điều hướng dùng được.

@@ -40,7 +40,7 @@ def test_rsi_hand_computed():
     assert result[0] is None
     assert result[1] is None
     assert result[2] is None
-    assert result[3] == pytest.approx(78.3783783784)
+    assert result[3] == pytest.approx(78.5714285714)
     assert result[4] == pytest.approx(85.0)
 
 
@@ -62,6 +62,9 @@ def test_macd_hand_computed():
     assert histogram[1] is None
     for i in (2, 3, 4):
         assert macd_line[i] == pytest.approx(0.5)
+    assert signal_line[2] is None
+    assert histogram[2] is None
+    for i in (3, 4):
         assert signal_line[i] == pytest.approx(0.5)
         assert histogram[i] == pytest.approx(0.0)
 

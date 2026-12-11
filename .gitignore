@@ -16,3 +16,5 @@ glm.json
 .team/
 data/market/*
 !data/market/.gitkeep
+reports/
+.claude/
