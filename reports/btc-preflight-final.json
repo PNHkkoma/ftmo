@@ -1,0 +1,25 @@
+{
+  "checked_at": "2026-09-06T02:16:02.393979+00:00",
+  "preflight": "PASSED",
+  "mode": "DEMO_AUTO",
+  "quote": {
+    "symbol": "BTCUSD",
+    "bid": 79948.33,
+    "ask": 79949.33,
+    "timestamp_utc": "2026-09-06T02:15:36Z",
+    "session_open": true,
+    "session_close_utc": "2026-09-06T20:55:00Z"
+  },
+  "atr": 109.4730808079064,
+  "minimum_lot_stop_risk": 1.132223503635579,
+  "account_positions": 0,
+  "cash_cap": 10,
+  "strategy": "BTC_RULE_ONLY",
+  "commission_rate_per_side": 0.0004,
+  "ea_sizing_test_lot": 0.07,
+  "ea_sizing_test_all_in_risk": 7.9771624800000005,
+  "auto_entry_ready": false,
+  "blockers": [
+    "SYSTEM_PAUSED"
+  ]
+}

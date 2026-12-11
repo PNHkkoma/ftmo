@@ -1,0 +1,143 @@
+{
+  "release": "decision-20261123-142535",
+  "generated_utc": "2026-11-23T21:26:59.166451+07:00",
+  "validation": "Per-symbol OHLC holdout; one-hour cooldown, no overlapping positions; historical label costs. No portfolio or broker fill simulation. Models are unpromoted research candidates.",
+  "symbols": {
+    "BTCUSD": {
+      "rule_trial": {
+        "symbol": "BTCUSD",
+        "snapshot_id": "20260926T092722Z-4450d9da01c5",
+        "from_utc": "2026-04-02T20:45:00+07:00",
+        "through_utc": "2026-09-23T21:30:00+07:00",
+        "candidates": 1829,
+        "blocked": 177,
+        "before": {
+          "trades": 542,
+          "sum_net_r": -482.588,
+          "net_win_pct": 35.79
+        },
+        "after": {
+          "trades": 492,
+          "sum_net_r": -378.478,
+          "net_win_pct": 39.23
+        }
+      },
+      "ml": {
+        "reference_win_probability": 0.37513751375137516,
+        "candidate_threshold": 0.62,
+        "crossed_threshold": 0,
+        "max_p_win": 0.5247088440637235,
+        "prior_win_probability": 0.37513751375137516,
+        "prior_brier_score": 0.23056906833137633,
+        "brier_skill_vs_prior": 0.0267553283285894,
+        "mean_probability_minus_win_rate": 0.009846468563700528,
+        "roc_auc": 0.5869492990429815,
+        "average_precision": 0.4139758022249477,
+        "log_loss": 0.6396029760499085,
+        "brier_score": 0.2244001172057534
+      }
+    },
+    "EURUSD": {
+      "rule_trial": {
+        "symbol": "EURUSD",
+        "snapshot_id": "20260925T212201Z-70eda93e787b",
+        "from_utc": "2025-03-11T19:45:00+07:00",
+        "through_utc": "2026-09-25T04:45:00+07:00",
+        "candidates": 956,
+        "blocked": 0,
+        "before": {
+          "trades": 290,
+          "sum_net_r": -44.676,
+          "net_win_pct": 39.66
+        },
+        "after": {
+          "trades": 290,
+          "sum_net_r": -44.676,
+          "net_win_pct": 39.66
+        }
+      },
+      "ml": {
+        "reference_win_probability": 0.3767342582710779,
+        "candidate_threshold": 0.62,
+        "crossed_threshold": 0,
+        "max_p_win": 0.5339340066709671,
+        "prior_win_probability": 0.3767342582710779,
+        "prior_brier_score": 0.2391487528860292,
+        "brier_skill_vs_prior": -0.007985379524737102,
+        "mean_probability_minus_win_rate": -0.013320163889595116,
+        "roc_auc": 0.5089035792984337,
+        "average_precision": 0.40502132409806624,
+        "log_loss": 0.675552803878487,
+        "brier_score": 0.2410584464406917
+      }
+    },
+    "USDJPY": {
+      "rule_trial": {
+        "symbol": "USDJPY",
+        "snapshot_id": "20260925T211919Z-c2ec6877ae4f",
+        "from_utc": "2025-11-14T17:30:00+07:00",
+        "through_utc": "2026-09-10T23:15:00+07:00",
+        "candidates": 1336,
+        "blocked": 0,
+        "before": {
+          "trades": 411,
+          "sum_net_r": -87.511,
+          "net_win_pct": 39.9
+        },
+        "after": {
+          "trades": 411,
+          "sum_net_r": -87.511,
+          "net_win_pct": 39.9
+        }
+      },
+      "ml": {
+        "reference_win_probability": 0.3878787878787879,
+        "candidate_threshold": 0.62,
+        "crossed_threshold": 0,
+        "max_p_win": 0.4343777766743503,
+        "prior_win_probability": 0.3878787878787879,
+        "prior_brier_score": 0.2385691701995458,
+        "brier_skill_vs_prior": -0.0018157105873071178,
+        "mean_probability_minus_win_rate": -0.002500975545238926,
+        "roc_auc": 0.4822476660207856,
+        "average_precision": 0.3901855094892431,
+        "log_loss": 0.6710232862874616,
+        "brier_score": 0.2390023427676822
+      }
+    },
+    "XAUUSD": {
+      "rule_trial": {
+        "symbol": "XAUUSD",
+        "snapshot_id": "20260925T211637Z-90317795c358",
+        "from_utc": "2025-09-03T19:30:00+07:00",
+        "through_utc": "2026-09-25T22:30:00+07:00",
+        "candidates": 1070,
+        "blocked": 0,
+        "before": {
+          "trades": 347,
+          "sum_net_r": -90.954,
+          "net_win_pct": 36.89
+        },
+        "after": {
+          "trades": 347,
+          "sum_net_r": -90.954,
+          "net_win_pct": 36.89
+        }
+      },
+      "ml": {
+        "reference_win_probability": 0.3745283018867924,
+        "candidate_threshold": 0.62,
+        "crossed_threshold": 0,
+        "max_p_win": 0.3790596010617806,
+        "prior_win_probability": 0.3745283018867924,
+        "prior_brier_score": 0.24041428086624106,
+        "brier_skill_vs_prior": 7.389098610699474E-05,
+        "mean_probability_minus_win_rate": -0.02488133558999861,
+        "roc_auc": 0.5113289942854229,
+        "average_precision": 0.4135225702960007,
+        "log_loss": 0.6738675589331354,
+        "brier_score": 0.24039651641795365
+      }
+    }
+  }
+}

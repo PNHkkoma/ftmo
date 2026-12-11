@@ -1,118 +1,26 @@
 services:
   api:
-    build: ./backend
+    build: ./academy
     env_file:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://ftmo:${POSTGRES_PASSWORD:-change_me}@postgres:5432/ftmo
+      MARKET_DATA_DIR: /srv/data/market
     ports:
-      - "127.0.0.1:8000:8000"
+      - "${ACADEMY_BIND:-127.0.0.1}:${ACADEMY_PORT:-8000}:8000"
     volumes:
-      - ./models:/srv/models:ro
-      - ./data/news:/srv/data/news:ro
-      - ./reports:/srv/reports:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
+      - ./data/market:/srv/data/market:ro
     restart: unless-stopped
-    mem_limit: 4g
-    cpus: 2
+    mem_limit: 512m
+    cpus: 1
+    read_only: true
+    tmpfs: ["/tmp"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 30s
-    logging:
-      driver: json-file
-      options: {max-size: "10m", max-file: "3"}
-
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: ftmo
-      POSTGRES_USER: ftmo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./backend/migrations/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
-      - ./backend/migrations/002_v2_ml.sql:/docker-entrypoint-initdb.d/002_v2_ml.sql:ro
-      - ./backend/migrations/003_execution_reconciliations.sql:/docker-entrypoint-initdb.d/003_execution_reconciliations.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ftmo -d ftmo"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-    mem_limit: 4g
-    cpus: 1
-    logging:
-      driver: json-file
-      options: {max-size: "10m", max-file: "3"}
-
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
-    volumes: ["redis_data:/data"]
-    restart: unless-stopped
-    mem_limit: 512m
-    cpus: 0.5
-    logging:
-      driver: json-file
-      options: {max-size: "10m", max-file: "3"}
-
-  trainer:
-    profiles: ["training"]
-    build: ./backend
-    working_dir: /workspace
-    command: ["python", "scripts/train_models.py", "--help"]
-    volumes:
-      - ./:/workspace
-      - ./models:/workspace/models
-      - ./data:/workspace/data:ro
-    mem_limit: 16g
-    cpus: 12
-    environment:
-      OMP_NUM_THREADS: 12
-      OPENBLAS_NUM_THREADS: 12
-    restart: "no"
-
-  auto-trainer:
-    build: ./backend
-    user: "${BOT_UID:-1000}:${BOT_GID:-1000}"
-    working_dir: /workspace
-    command:
-      - python
-      - scripts/auto_train.py
-      - --input-dir
-      - /workspace/data/mt5-inbox
-      - --symbols
-      - ${TRAIN_SYMBOLS:-XAUUSD,USDJPY,EURUSD,BTCUSD}
-      - --threads
-      - "8"
-      - --interval-seconds
-      - "21600"
-      - --data-dir
-      - /workspace/data/processed
-      - --models-root
-      - /workspace/models
-      - --status-path
-      - /workspace/reports/auto_train/status.json
-    volumes:
-      - ./:/workspace:ro
-      - ./data/processed:/workspace/data/processed
-      - ./models:/workspace/models
-      - ./reports:/workspace/reports
-      - ${MT5_HISTORY_DIR:-./data/mt5-inbox}:/workspace/data/mt5-inbox:ro
-    environment:
-      OMP_NUM_THREADS: "8"
-      OPENBLAS_NUM_THREADS: "1"
-      PYTHONDONTWRITEBYTECODE: "1"
-    mem_limit: 24g
-    cpus: 8
-    pids_limit: 256
-    restart: unless-stopped
+      start_period: 15s
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
@@ -131,6 +39,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres_data:
   caddy_data:
-  redis_data:

@@ -1,0 +1,142 @@
+{
+  "started_at_utc": "2026-09-06T01:51:50.590226+00:00",
+  "role": "RESEARCH_ONLY",
+  "auto_promotion": false,
+  "trading_enabled_by_trainer": false,
+  "threads": 8,
+  "symbols": {
+    "BTCUSD": {
+      "state": "CANDIDATE_TRAINED_NOT_PROMOTED",
+      "symbol": "BTCUSD",
+      "model_id": "20260906T015151Z-cad0c82fbffd",
+      "candidate_path": "/workspace/models/BTCUSD/challengers/20260906T015151Z-cad0c82fbffd",
+      "candidate_rows": 2957,
+      "input_fingerprint": "cad0c82fbffd589b48e83f93e874420924cdb60bd088c36f9e998ffa63800db7",
+      "eligibility": {
+        "eligible_for_demo": false,
+        "blockers": [
+          "WALK_FORWARD_NOT_COMPLETED",
+          "PORTFOLIO_RISK_REPLAY_NOT_COMPLETED",
+          "SHADOW_FORWARD_EVIDENCE_MISSING",
+          "BID_ASK_BARRIER_PARITY_UNVALIDATED",
+          "ROLLOVER_SWAP_COSTS_UNVALIDATED",
+          "COST_MODEL_UNCONFIRMED",
+          "BTC_HISTORICAL_DST_PARITY_UNVALIDATED",
+          "INSUFFICIENT_SELECTED_HOLDOUT_TRADES",
+          "HOLDOUT_EXPECTANCY_NOT_POSITIVE",
+          "DOUBLE_COST_STRESS_NOT_POSITIVE"
+        ],
+        "status": "RESEARCH_CANDIDATE_ONLY"
+      },
+      "metrics": {
+        "train_rows": 1758,
+        "calibration_rows": 585,
+        "holdout_rows": 592,
+        "purged_rows": 22,
+        "train_last_label_end": "2025-09-19T00:45:00+00:00",
+        "calibration_start": "2025-09-25T13:00:00+00:00",
+        "calibration_last_label_end": "2026-03-02T19:45:00+00:00",
+        "test_start": "2026-03-16T14:30:00+00:00",
+        "test_end": "2026-09-04T19:45:00+00:00",
+        "calibration_method": "sigmoid",
+        "fixed_threshold": 0.62,
+        "primary": {
+          "roc_auc": 0.5146943832930335,
+          "average_precision": 0.39764941004167353,
+          "log_loss": 0.6663736186538163,
+          "brier_score": 0.2367683145843842
+        },
+        "challenger": {
+          "roc_auc": 0.4890107907178173,
+          "average_precision": 0.3747365443635092,
+          "log_loss": 0.6674624682260685,
+          "brier_score": 0.2372697907625949
+        },
+        "mean_absolute_disagreement": 0.010664742265366995,
+        "selected_strategy": {
+          "selected_trades": 0,
+          "mean_net_r": null,
+          "stress_1_5_mean_net_r": null,
+          "stress_2_mean_net_r": null,
+          "net_win_rate": null,
+          "max_closed_drawdown_r": null
+        }
+      },
+      "source_quality": [
+        {
+          "symbol": "BTCUSD",
+          "timeframe": "M15",
+          "rows": 99997,
+          "source_rows": 99999,
+          "quarantined_dst_rows": 2,
+          "quarantined_broker_times": [
+            "2024-03-10T09:00:00",
+            "2024-03-10T09:15:00"
+          ],
+          "timestamp_policy": "BTC_RESEARCH_DST_QUARANTINE",
+          "first_utc": "2023-09-21T07:30:00+00:00",
+          "last_utc": "2026-09-06T01:15:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-06T01:43:08+00:00",
+          "source_hash": "19b19a2d7a7691b64672b69494744c591c4eed460b62118e2e4614007e71907f",
+          "manifest_hash": "07160882db7bd2cbf8820bbf44ca2319f2bb2550801b1946126b8c79f7e483b7",
+          "normalized_content_hash": "c1e70d931290b1f7e0967a04bf02888d0a0767dd7527d85f84a09cd52810c290"
+        },
+        {
+          "symbol": "BTCUSD",
+          "timeframe": "H1",
+          "rows": 76402,
+          "source_rows": 76408,
+          "quarantined_dst_rows": 6,
+          "quarantined_broker_times": [
+            "2017-03-12T09:00:00",
+            "2018-03-11T09:00:00",
+            "2021-11-07T08:00:00",
+            "2022-03-13T09:00:00",
+            "2023-03-12T09:00:00",
+            "2024-03-10T09:00:00"
+          ],
+          "timestamp_policy": "BTC_RESEARCH_DST_QUARANTINE",
+          "first_utc": "2011-03-23T21:00:00+00:00",
+          "last_utc": "2026-09-06T00:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-06T01:43:19+00:00",
+          "source_hash": "5125302422b7ed8fbecb15d4a581a6c3f7b260951e1ea0d0a301d80fdb0c8006",
+          "manifest_hash": "e150cd77d008911c9acc79adf5e5627c86628442e3560505dce64b36dbb297a4",
+          "normalized_content_hash": "44372a472132e8b3335751641ea617efff14ae1bcc624999167ae6d85c0a7c62"
+        },
+        {
+          "symbol": "BTCUSD",
+          "timeframe": "H4",
+          "rows": 21109,
+          "source_rows": 21114,
+          "quarantined_dst_rows": 5,
+          "quarantined_broker_times": [
+            "2021-11-07T08:00:00",
+            "2022-11-06T08:00:00",
+            "2023-11-05T08:00:00",
+            "2024-11-03T08:00:00",
+            "2025-11-02T08:00:00"
+          ],
+          "timestamp_policy": "BTC_RESEARCH_DST_QUARANTINE",
+          "first_utc": "2011-03-23T21:00:00+00:00",
+          "last_utc": "2026-09-05T21:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-06T01:43:24+00:00",
+          "source_hash": "267db4844f9f13e340b7bd95ccf7a8c8cc322817e36423beca16ddd665b8b43b",
+          "manifest_hash": "86f3a3a0e39a59c9ba7e520808f8fd406d6a708794ba6f824eb42a044687cabd",
+          "normalized_content_hash": "46ea25ee95bd4e56fe2c1e5cff35dffa513f8dd39e408c5970923bf24ce23f1e"
+        }
+      ],
+      "updated_at_utc": "2026-09-06T01:54:37.566969+00:00"
+    },
+    "XAUUSD": {
+      "state": "BUILDING_DATASET",
+      "input_fingerprint": "dcb0d006d2c4db1e5a89114fc3af44947081ee439474f5ce7d9ee6c795689fcd",
+      "started_at_utc": "2026-09-06T01:54:39.341334+00:00"
+    }
+  }
+}

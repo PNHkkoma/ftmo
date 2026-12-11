@@ -1,0 +1,307 @@
+{
+  "started_at_utc": "2026-09-05T09:49:09.030479+00:00",
+  "role": "RESEARCH_ONLY",
+  "auto_promotion": false,
+  "trading_enabled_by_trainer": false,
+  "threads": 8,
+  "symbols": {
+    "XAUUSD": {
+      "state": "CANDIDATE_TRAINED_NOT_PROMOTED",
+      "symbol": "XAUUSD",
+      "model_id": "20260905T094910Z-3eb08c316c5d",
+      "candidate_path": "/workspace/models/XAUUSD/challengers/20260905T094910Z-3eb08c316c5d",
+      "candidate_rows": 5487,
+      "input_fingerprint": "3eb08c316c5dc5747c102e6cdc065efdfafa24a42d5771758b659154a8b601e0",
+      "eligibility": {
+        "eligible_for_demo": false,
+        "blockers": [
+          "WALK_FORWARD_NOT_COMPLETED",
+          "PORTFOLIO_RISK_REPLAY_NOT_COMPLETED",
+          "SHADOW_FORWARD_EVIDENCE_MISSING",
+          "BID_ASK_BARRIER_PARITY_UNVALIDATED",
+          "ROLLOVER_SWAP_COSTS_UNVALIDATED",
+          "COST_MODEL_UNCONFIRMED",
+          "INSUFFICIENT_SELECTED_HOLDOUT_TRADES",
+          "HOLDOUT_EXPECTANCY_NOT_POSITIVE",
+          "DOUBLE_COST_STRESS_NOT_POSITIVE"
+        ],
+        "status": "RESEARCH_CANDIDATE_ONLY"
+      },
+      "metrics": {
+        "train_rows": 3289,
+        "calibration_rows": 1080,
+        "holdout_rows": 1098,
+        "purged_rows": 20,
+        "train_last_label_end": "2024-10-04T16:00:00+00:00",
+        "calibration_start": "2024-10-14T07:30:00+00:00",
+        "calibration_last_label_end": "2025-08-19T21:00:00+00:00",
+        "test_start": "2025-08-22T10:45:00+00:00",
+        "test_end": "2026-08-24T19:45:00+00:00",
+        "calibration_method": "sigmoid",
+        "fixed_threshold": 0.62,
+        "primary": {
+          "roc_auc": 0.5136973790774215,
+          "average_precision": 0.4129094635694251,
+          "log_loss": 0.6773155548875576,
+          "brier_score": 0.24205412227173861
+        },
+        "challenger": {
+          "roc_auc": 0.5218479141178295,
+          "average_precision": 0.4156655484338006,
+          "log_loss": 0.6771713597462033,
+          "brier_score": 0.24198200951205392
+        },
+        "mean_absolute_disagreement": 0.008451030338507783,
+        "selected_strategy": {
+          "selected_trades": 0,
+          "mean_net_r": null,
+          "stress_1_5_mean_net_r": null,
+          "stress_2_mean_net_r": null,
+          "net_win_rate": null,
+          "max_closed_drawdown_r": null
+        }
+      },
+      "source_quality": [
+        {
+          "symbol": "XAUUSD",
+          "timeframe": "M15",
+          "rows": 99999,
+          "first_utc": "2022-06-14T08:00:00+00:00",
+          "last_utc": "2026-09-04T20:30:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:45:37+00:00",
+          "source_hash": "7239c02327655868f2eea400cac543fd0b6a538e3b196e39b7861c8030d3f021",
+          "manifest_hash": "73c8e6a686b3bdc355f9f4b679616d6e96a69761c6175621734e03ac39fb853b",
+          "normalized_content_hash": "dfcaf4f38fa337195b3bca6da17dce7afce84f88a2712ced9a4f27b01581786e"
+        },
+        {
+          "symbol": "XAUUSD",
+          "timeframe": "H1",
+          "rows": 99999,
+          "first_utc": "2009-12-31T09:00:00+00:00",
+          "last_utc": "2026-09-04T19:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:47:57+00:00",
+          "source_hash": "7ac15c44c0186a83545dbe39d2f3b598626ebe39575f921ff8afff9a0281f10d",
+          "manifest_hash": "73d8dd66e36bf415dab2cf372259c3dfb318ec66d1e913f3a695ac19e9575535",
+          "normalized_content_hash": "1ab6a89020892b7ccec2e015be0b1a9b8448188e19ec0dc4fac8cf8b6333684d"
+        },
+        {
+          "symbol": "XAUUSD",
+          "timeframe": "H4",
+          "rows": 34084,
+          "first_utc": "2004-06-11T01:00:00+00:00",
+          "last_utc": "2026-09-04T13:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:47:57+00:00",
+          "source_hash": "da006be7702298aa517a12183908cc25af0bd44fd236904329b520ba4a1a235e",
+          "manifest_hash": "fe01832e88923826007d5fe1b6cd7394fd431006cd0494c8fd46a0c22d730606",
+          "normalized_content_hash": "26aefd5db17d3dc36b2e6c8216f710168bd9e7c4508694a4cbd20e4285a96550"
+        }
+      ],
+      "updated_at_utc": "2026-09-05T09:51:58.470795+00:00"
+    },
+    "USDJPY": {
+      "state": "CANDIDATE_TRAINED_NOT_PROMOTED",
+      "symbol": "USDJPY",
+      "model_id": "20260905T095159Z-4ea72d85fede",
+      "candidate_path": "/workspace/models/USDJPY/challengers/20260905T095159Z-4ea72d85fede",
+      "candidate_rows": 6757,
+      "input_fingerprint": "4ea72d85fedea3356ede82e716e721d786664e1cf52da46b562adf11f35c5517",
+      "eligibility": {
+        "eligible_for_demo": false,
+        "blockers": [
+          "WALK_FORWARD_NOT_COMPLETED",
+          "PORTFOLIO_RISK_REPLAY_NOT_COMPLETED",
+          "SHADOW_FORWARD_EVIDENCE_MISSING",
+          "BID_ASK_BARRIER_PARITY_UNVALIDATED",
+          "ROLLOVER_SWAP_COSTS_UNVALIDATED",
+          "COST_MODEL_UNCONFIRMED",
+          "INSUFFICIENT_SELECTED_HOLDOUT_TRADES",
+          "HOLDOUT_EXPECTANCY_NOT_POSITIVE",
+          "DOUBLE_COST_STRESS_NOT_POSITIVE"
+        ],
+        "status": "RESEARCH_CANDIDATE_ONLY"
+      },
+      "metrics": {
+        "train_rows": 4053,
+        "calibration_rows": 1347,
+        "holdout_rows": 1352,
+        "purged_rows": 5,
+        "train_last_label_end": "2024-11-21T14:00:00+00:00",
+        "calibration_start": "2024-12-03T09:00:00+00:00",
+        "calibration_last_label_end": "2025-11-10T18:15:00+00:00",
+        "test_start": "2025-11-11T09:30:00+00:00",
+        "test_end": "2026-09-04T20:30:00+00:00",
+        "calibration_method": "sigmoid",
+        "fixed_threshold": 0.62,
+        "primary": {
+          "roc_auc": 0.515187185523704,
+          "average_precision": 0.3927761163623729,
+          "log_loss": 0.6668886177018545,
+          "brier_score": 0.23698836355724856
+        },
+        "challenger": {
+          "roc_auc": 0.4858376032867101,
+          "average_precision": 0.37831563605732,
+          "log_loss": 0.6671626551332915,
+          "brier_score": 0.23711788156461056
+        },
+        "mean_absolute_disagreement": 0.008780705889175894,
+        "selected_strategy": {
+          "selected_trades": 0,
+          "mean_net_r": null,
+          "stress_1_5_mean_net_r": null,
+          "stress_2_mean_net_r": null,
+          "net_win_rate": null,
+          "max_closed_drawdown_r": null
+        }
+      },
+      "source_quality": [
+        {
+          "symbol": "USDJPY",
+          "timeframe": "M15",
+          "rows": 99999,
+          "first_utc": "2022-08-29T18:45:00+00:00",
+          "last_utc": "2026-09-04T20:30:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:51:55+00:00",
+          "source_hash": "8683bafd77724ef4fed77db1b14f4eb38c034056014d6b5127639d23036f989d",
+          "manifest_hash": "8fb1b703080533c1bae9d1e16e1aa6651422ab9c34241a53a99e481cc0aaf0ee",
+          "normalized_content_hash": "879448f978188d0700f031d879a7de27c8cf8ccb2e8bab62c2f8224a18803c35"
+        },
+        {
+          "symbol": "USDJPY",
+          "timeframe": "H1",
+          "rows": 99999,
+          "first_utc": "2010-07-30T10:00:00+00:00",
+          "last_utc": "2026-09-04T19:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:50:15+00:00",
+          "source_hash": "30fd9583bc561c4d9d26cef779fb055c82ea289e840fa93b2504b6f363077723",
+          "manifest_hash": "8335a95f2f098ad1f0c246e2c72e967067e9b28d60ca06f5525a2643fd2323f0",
+          "normalized_content_hash": "1cf968faa0e087a9990625bafb8ed0fe008f131ecb869daa6368a0d61eb26586"
+        },
+        {
+          "symbol": "USDJPY",
+          "timeframe": "H4",
+          "rows": 41156,
+          "first_utc": "2000-03-29T10:00:00+00:00",
+          "last_utc": "2026-09-04T13:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:50:20+00:00",
+          "source_hash": "766307bbee290c4f02cc44a32ee3b7128a90e904b8f46ee120975ca24f2ac753",
+          "manifest_hash": "fb7616dc64ea1d02788c38a2482bcc52c67ebaf2a364b4eed08df1db7b5eaf68",
+          "normalized_content_hash": "b234ed4a0357a85f9219c637027c2c7153a4755e395bb02213f0f521faaf5737"
+        }
+      ],
+      "updated_at_utc": "2026-09-05T09:54:45.165280+00:00"
+    },
+    "EURUSD": {
+      "state": "CANDIDATE_TRAINED_NOT_PROMOTED",
+      "symbol": "EURUSD",
+      "model_id": "20260905T095446Z-413b30e54bc1",
+      "candidate_path": "/workspace/models/EURUSD/challengers/20260905T095446Z-413b30e54bc1",
+      "candidate_rows": 4888,
+      "input_fingerprint": "413b30e54bc180d7926f9da53014880616271d35f6b8550bdcbaeac17a7f09cd",
+      "eligibility": {
+        "eligible_for_demo": false,
+        "blockers": [
+          "WALK_FORWARD_NOT_COMPLETED",
+          "PORTFOLIO_RISK_REPLAY_NOT_COMPLETED",
+          "SHADOW_FORWARD_EVIDENCE_MISSING",
+          "BID_ASK_BARRIER_PARITY_UNVALIDATED",
+          "ROLLOVER_SWAP_COSTS_UNVALIDATED",
+          "COST_MODEL_UNCONFIRMED",
+          "INSUFFICIENT_SELECTED_HOLDOUT_TRADES",
+          "HOLDOUT_EXPECTANCY_NOT_POSITIVE",
+          "DOUBLE_COST_STRESS_NOT_POSITIVE"
+        ],
+        "status": "RESEARCH_CANDIDATE_ONLY"
+      },
+      "metrics": {
+        "train_rows": 2928,
+        "calibration_rows": 968,
+        "holdout_rows": 978,
+        "purged_rows": 14,
+        "train_last_label_end": "2024-07-12T00:45:00+00:00",
+        "calibration_start": "2024-07-12T08:15:00+00:00",
+        "calibration_last_label_end": "2025-03-07T21:30:00+00:00",
+        "test_start": "2025-03-10T12:45:00+00:00",
+        "test_end": "2026-05-22T21:00:00+00:00",
+        "calibration_method": "sigmoid",
+        "fixed_threshold": 0.62,
+        "primary": {
+          "roc_auc": 0.4976585706797134,
+          "average_precision": 0.3953078263537204,
+          "log_loss": 0.6728162493501675,
+          "brier_score": 0.23988213198242292
+        },
+        "challenger": {
+          "roc_auc": 0.4949676742966975,
+          "average_precision": 0.39506258136374406,
+          "log_loss": 0.6739354292255075,
+          "brier_score": 0.24040835898195834
+        },
+        "mean_absolute_disagreement": 0.010619620297351974,
+        "selected_strategy": {
+          "selected_trades": 0,
+          "mean_net_r": null,
+          "stress_1_5_mean_net_r": null,
+          "stress_2_mean_net_r": null,
+          "net_win_rate": null,
+          "max_closed_drawdown_r": null
+        }
+      },
+      "source_quality": [
+        {
+          "symbol": "EURUSD",
+          "timeframe": "M15",
+          "rows": 99999,
+          "first_utc": "2022-08-29T20:00:00+00:00",
+          "last_utc": "2026-09-04T20:30:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:53:10+00:00",
+          "source_hash": "f761dd15ad61d68f5069bdfec3f3c4a2c2e939b8fc5c9f143c0f36cb62d4ce8e",
+          "manifest_hash": "36c6399dca2cf8891269b0893f7ff1a1ee4ec48df54210f38228e28dc8a03df1",
+          "normalized_content_hash": "bf4d4d4dc2ec536d6f25344037e38497e8c764d76a85d7659431302db741eafa"
+        },
+        {
+          "symbol": "EURUSD",
+          "timeframe": "H1",
+          "rows": 99999,
+          "first_utc": "2010-07-29T23:00:00+00:00",
+          "last_utc": "2026-09-04T19:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:53:15+00:00",
+          "source_hash": "b41f7f893c7c3136189029980d8aa75063ef7ce32482023ca986cef9ef267950",
+          "manifest_hash": "ca4baf184ded8a83dca649ff7b05623c84135a7681668e0128d98d93d1706b0d",
+          "normalized_content_hash": "968de68f1765e8061b1e3fa810706a1aa150523aa01001c200e8223cccef6358"
+        },
+        {
+          "symbol": "EURUSD",
+          "timeframe": "H4",
+          "rows": 41168,
+          "first_utc": "2000-03-29T10:00:00+00:00",
+          "last_utc": "2026-09-04T13:00:00+00:00",
+          "broker_timezone": "FTMO_NY_CLOSE",
+          "timezone_confirmed": true,
+          "exported_at_utc": "2026-09-05T09:53:20+00:00",
+          "source_hash": "46635387bdac3091c6173bd861068aabf0a4c8ea1f234664e53aa935f0d9625d",
+          "manifest_hash": "f119fedb1bad98d9e3207541fb589b4b7662cf4aa436b49ad7b63a420b562d15",
+          "normalized_content_hash": "a6eceb990632a1f3f8c644e377dfacfe3de961cee005c33c4bd4b63d2305adda"
+        }
+      ],
+      "updated_at_utc": "2026-09-05T09:57:33.990919+00:00"
+    }
+  },
+  "completed_at_utc": "2026-09-05T09:57:34.002110+00:00"
+}
