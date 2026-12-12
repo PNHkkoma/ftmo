@@ -7,6 +7,7 @@ TF_SECONDS = {"M15": 900, "H1": 3600, "H4": 14400, "D1": 86400}
 FIB_RATIOS = ("23.6", "38.2", "50.0", "61.8", "78.6")
 HISTORY_BARS = 400
 MIN_BARS = 40
+MIN_TREND_BARS = 20
 MAX_BARS = 2000
 RISK_REMINDER = (
     "Quản lý rủi ro: giới hạn rủi ro 1–2% tài khoản mỗi lệnh, luôn đặt điểm cắt lỗ "
@@ -51,7 +52,7 @@ def aggregate(candles, factor):
     return out
 
 
-def multi_timeframe(timeframe, candles):
+def multi_timeframe(timeframe, candles, lower=None):
     if timeframe not in TF_SECONDS:
         raise ValueError(f"Khung thời gian không hỗ trợ: {timeframe}")
     base = TF_SECONDS[timeframe]
@@ -60,9 +61,36 @@ def multi_timeframe(timeframe, candles):
         target = TF_SECONDS[key]
         if target > base:
             result[key] = aggregate(candles, target // base)
-        else:
+        elif target == base:
             result[key] = [dict(c) for c in candles]
+        else:
+            result[key] = (lower or {}).get(key)
     return result
+
+
+def load_lower_timeframes(timeframe, last_t):
+    lower = {}
+    for key in TREND_KEYS:
+        if TF_SECONDS[key] >= TF_SECONDS[timeframe]:
+            continue
+        rows = market_data.real_rows(key)
+        if not rows:
+            continue
+        usable = [row for row in rows if row[0] <= last_t]
+        if len(usable) < MIN_TREND_BARS:
+            continue
+        lower[key] = [
+            {
+                "t": int(row[0]),
+                "o": float(row[1]),
+                "h": float(row[2]),
+                "l": float(row[3]),
+                "c": float(row[4]),
+                "v": float(row[5]),
+            }
+            for row in usable[-HISTORY_BARS:]
+        ]
+    return lower
 
 
 def classify_trend(candles):
@@ -422,11 +450,25 @@ def build_summary(
     bias,
     scenarios,
 ):
+    known = [(key, TREND_VI[trend[key]]) for key in TREND_KEYS if trend.get(key) in TREND_VI]
+    missing = [key for key in TREND_KEYS if trend.get(key) == "khong_co"]
+    if known:
+        overview = (
+            "Bức tranh đa khung: "
+            + ", ".join(f"{key} {value}" for key, value in known)
+            + f"; khung {timeframe} là trọng tâm phân tích."
+        )
+        if missing:
+            overview += (
+                f" Khung {', '.join(missing)} chưa có dữ liệu riêng nên được bỏ qua khi kết luận."
+            )
+    else:
+        overview = (
+            f"Chưa có dữ liệu đa khung H4, H1, M15 đủ để đánh giá; khung {timeframe} "
+            "là trọng tâm phân tích."
+        )
     parts = [
-        (
-            f"Bức tranh đa khung: H4 {TREND_VI[trend['H4']]}, H1 {TREND_VI[trend['H1']]}, "
-            f"M15 {TREND_VI[trend['M15']]}; khung {timeframe} là trọng tâm phân tích."
-        ),
+        overview,
         momentum["text"],
         volatility["text"],
         _levels_text(levels),
@@ -445,9 +487,20 @@ def build_summary(
     return " ".join(parts)
 
 
-def analyze(timeframe, seed, bars=None, fundamentals=None):
+def analyze(timeframe, seed, bars=None, fundamentals=None, source="sim"):
+    base_real = False
     if bars is None:
-        bars, _source, _simulated = market_data.load_history(timeframe, HISTORY_BARS, seed)
+        if source == "real":
+            loaded = market_data.load_history_with_source(
+                timeframe, HISTORY_BARS, seed, source="real", window="latest"
+            )
+            if not loaded["simulated"] and len(loaded["bars"]) >= MIN_BARS:
+                bars = loaded["bars"]
+                base_real = True
+        if bars is None:
+            bars, _source_label, _simulated = market_data.load_history(
+                timeframe, HISTORY_BARS, seed
+            )
     candles = [
         {
             "t": int(b["t"]),
@@ -459,8 +512,12 @@ def analyze(timeframe, seed, bars=None, fundamentals=None):
         }
         for b in bars
     ]
-    tf_map = multi_timeframe(timeframe, candles)
-    trend = {key: classify_trend(tf_map[key]) for key in TREND_KEYS}
+    lower = load_lower_timeframes(timeframe, candles[-1]["t"]) if base_real else {}
+    tf_map = multi_timeframe(timeframe, candles, lower)
+    trend = {}
+    for key in TREND_KEYS:
+        tf_candles = tf_map.get(key)
+        trend[key] = "khong_co" if tf_candles is None else classify_trend(tf_candles)
     momentum = analyze_momentum(candles)
     volatility = analyze_volatility(candles)
     levels = find_levels(candles)

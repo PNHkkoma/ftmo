@@ -1,4 +1,4 @@
-import { api, errorMessage, formatDateTime } from './api.js';
+import { api, errorMessage, formatDateTime } from '../api.js';
 import { load, save } from '../storage.js';
 import { CandleChart } from '../chart.js';
 import { atr, sma } from '../indicators.js';
@@ -74,6 +74,14 @@ function shortEventText(text) {
 
 function tradeSideLabel(side) {
   return side === 'buy' ? 'Mua' : 'Bán';
+}
+
+export function expectedFill(side, closePrice, spread = 0, slippage = 0) {
+  const c = Number(closePrice);
+  if (!isFinite(c) || c <= 0) return null;
+  const half = Math.max(0, Number(spread) || 0) / 2;
+  const slip = Math.max(0, Number(slippage) || 0);
+  return side === 'buy' ? c + half + slip : c - half - slip;
 }
 
 /**
@@ -365,10 +373,10 @@ export function createReplaySession(container, config) {
     els.price.textContent = `Giá hiện tại (close): ${fmtPrice(bar.c)} USD · spread ${fmtPrice(spreadAt(idx))} USD`;
     els.submit.textContent = `Đặt lệnh ${tradeSideLabel(side)}`;
     els.submit.classList.toggle('sell-active', side === 'sell');
-    const fill = side === 'buy' ? bar.c + spreadAt(idx) / 2 : bar.c - spreadAt(idx) / 2;
+    const fill = expectedFill(side, bar.c, spreadAt(idx), slippageAt(idx));
     const slVal = Number(els.sl.value);
     const lotsVal = Number(els.lots.value);
-    if (els.sl.value !== '' && isFinite(slVal) && slVal > 0 && isFinite(lotsVal) && lotsVal > 0) {
+    if (fill !== null && els.sl.value !== '' && isFinite(slVal) && slVal > 0 && isFinite(lotsVal) && lotsVal > 0) {
       const risk = Math.abs(fill - slVal) * 100 * lotsVal;
       const pctRisk = (risk / account.balance) * 100;
       const over = risk > 0.02 * account.balance;
@@ -472,17 +480,22 @@ export function createReplaySession(container, config) {
       fillOrderError('Khối lượng phải là số dương (tối thiểu 0,01 lot).');
       return;
     }
+    const fill = expectedFill(side, bar.c, spreadAt(idx), slippageAt(idx));
+    if (fill === null) {
+      fillOrderError('Giá hiện tại không hợp lệ, không thể đặt lệnh.');
+      return;
+    }
     if (slRaw !== null) {
       if (!isFinite(slRaw) || slRaw <= 0) {
         fillOrderError('Giá cắt lỗ (SL) không hợp lệ.');
         return;
       }
-      if (side === 'buy' && slRaw >= bar.c) {
-        fillOrderError('Lệnh mua: SL phải thấp hơn giá hiện tại.');
+      if (side === 'buy' && slRaw >= fill) {
+        fillOrderError(`Lệnh mua: SL phải thấp hơn giá khớp dự kiến (${fmtPrice(fill)} USD).`);
         return;
       }
-      if (side === 'sell' && slRaw <= bar.c) {
-        fillOrderError('Lệnh bán: SL phải cao hơn giá hiện tại.');
+      if (side === 'sell' && slRaw <= fill) {
+        fillOrderError(`Lệnh bán: SL phải cao hơn giá khớp dự kiến (${fmtPrice(fill)} USD).`);
         return;
       }
     }
@@ -491,12 +504,12 @@ export function createReplaySession(container, config) {
         fillOrderError('Giá chốt lời (TP) không hợp lệ.');
         return;
       }
-      if (side === 'buy' && tpRaw <= bar.c) {
-        fillOrderError('Lệnh mua: TP phải cao hơn giá hiện tại.');
+      if (side === 'buy' && tpRaw <= fill) {
+        fillOrderError(`Lệnh mua: TP phải cao hơn giá khớp dự kiến (${fmtPrice(fill)} USD).`);
         return;
       }
-      if (side === 'sell' && tpRaw >= bar.c) {
-        fillOrderError('Lệnh bán: TP phải thấp hơn giá hiện tại.');
+      if (side === 'sell' && tpRaw >= fill) {
+        fillOrderError(`Lệnh bán: TP phải thấp hơn giá khớp dự kiến (${fmtPrice(fill)} USD).`);
         return;
       }
     }
@@ -570,9 +583,14 @@ export function createReplaySession(container, config) {
       fillOrderError('Hãy nhập SL trước, rồi tính lot theo rủi ro.');
       return;
     }
-    const dist = Math.abs(bar.c - slRaw);
+    const fill = expectedFill(side, bar.c, spreadAt(idx), slippageAt(idx));
+    if (fill === null) {
+      fillOrderError('Giá hiện tại không hợp lệ, không tính được khối lượng.');
+      return;
+    }
+    const dist = Math.abs(fill - slRaw);
     if (dist <= 0) {
-      fillOrderError('SL quá gần giá hiện tại, không tính được khối lượng.');
+      fillOrderError('SL quá gần giá khớp dự kiến, không tính được khối lượng.');
       return;
     }
     const lots = Math.max(0.01, Math.floor(((pctRisk / 100) * account.balance) / (dist * 100) * 100) / 100);

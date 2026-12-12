@@ -29,6 +29,10 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
+function toNum(v) {
+  return v === null || v === undefined ? NaN : Number(v);
+}
+
 function fmtTime(t) {
   const d = new Date(t * 1000);
   if (isNaN(d.getTime())) return '';
@@ -182,7 +186,7 @@ export class CandleChart {
       const vals = ov && ov.values;
       if (!Array.isArray(vals)) continue;
       for (const v of vals) {
-        const x = Number(v);
+        const x = toNum(v);
         if (isFinite(x)) {
           if (x < min) min = x;
           if (x > max) max = x;
@@ -190,14 +194,14 @@ export class CandleChart {
       }
     }
     for (const ln of this.lines) {
-      const x = Number(ln && ln.price);
+      const x = toNum(ln && ln.price);
       if (isFinite(x)) {
         if (x < min) min = x;
         if (x > max) max = x;
       }
     }
     for (const mk of this.markers) {
-      const x = Number(mk && mk.price);
+      const x = toNum(mk && mk.price);
       if (isFinite(x)) {
         if (x < min) min = x;
         if (x > max) max = x;
@@ -344,7 +348,7 @@ export class CandleChart {
       ctx.beginPath();
       let started = false;
       for (let i = 0; i < ov.values.length && i < L.n; i++) {
-        const v = Number(ov.values[i]);
+        const v = toNum(ov.values[i]);
         if (!isFinite(v)) {
           started = false;
           continue;
@@ -371,7 +375,7 @@ export class CandleChart {
     ctx.clip();
     for (const ln of this.lines) {
       if (!ln) continue;
-      const price = Number(ln.price);
+      const price = toNum(ln.price);
       if (!isFinite(price)) continue;
       const y = Math.round(yMain(price)) + 0.5;
       const color = ln.color || '#b8860b';
@@ -410,7 +414,7 @@ export class CandleChart {
         if (!s || !Array.isArray(s.values)) continue;
         if (s.type === 'hist') hasHist = true;
         for (const v of s.values) {
-          const x = Number(v);
+          const x = toNum(v);
           if (isFinite(x)) {
             if (x < min) min = x;
             if (x > max) max = x;
@@ -476,7 +480,7 @@ export class CandleChart {
           ctx.fillStyle = color;
           const y0 = yPane(0);
           for (let i = 0; i < s.values.length && i < L.n; i++) {
-            const v = Number(s.values[i]);
+            const v = toNum(s.values[i]);
             if (!isFinite(v)) continue;
             const y1 = yPane(v);
             const x = this._xAt(L, i);
@@ -488,7 +492,7 @@ export class CandleChart {
           ctx.beginPath();
           let started = false;
           for (let i = 0; i < s.values.length && i < L.n; i++) {
-            const v = Number(s.values[i]);
+            const v = toNum(s.values[i]);
             if (!isFinite(v)) {
               started = false;
               continue;
@@ -564,8 +568,8 @@ export class CandleChart {
     ctx.font = '10px sans-serif';
     for (const mk of this.markers) {
       if (!mk) continue;
-      const price = Number(mk.price);
-      const idx = Number(mk.index);
+      const price = toNum(mk.price);
+      const idx = toNum(mk.index);
       if (!isFinite(price) || !isFinite(idx)) continue;
       const i = Math.max(0, Math.min(L.n - 1, Math.round(idx)));
       const x = this._xAt(L, i);

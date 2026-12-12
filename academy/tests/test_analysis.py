@@ -1,6 +1,7 @@
 import pytest
 
 from app.services import analysis as analysis_service
+from app.services import market_data
 
 TREND_VALUES = {"tang", "giam", "di_ngang"}
 FIB_RATIOS = ("23.6", "38.2", "50.0", "61.8", "78.6")
@@ -82,7 +83,8 @@ def test_analysis_response_structure(client):
     }
     assert data["timeframe"] == "H1"
     assert set(data["trend"]) == {"H4", "H1", "M15"}
-    for value in data["trend"].values():
+    assert data["trend"]["M15"] == "khong_co"
+    for value in (data["trend"]["H4"], data["trend"]["H1"]):
         assert value in TREND_VALUES
     assert set(data["momentum"]) == {"rsi", "macd_hist", "text"}
     assert isinstance(data["momentum"]["rsi"], float)
@@ -126,8 +128,9 @@ def test_analysis_linear_uptrend_is_tang(client):
     response = client.post("/api/analysis", json={"timeframe": "H1", "bars": bars})
     assert response.status_code == 200
     data = response.json()
-    for timeframe in ("H4", "H1", "M15"):
-        assert data["trend"][timeframe] == "tang", data["trend"]
+    assert data["trend"]["H4"] == "tang", data["trend"]
+    assert data["trend"]["H1"] == "tang", data["trend"]
+    assert data["trend"]["M15"] == "khong_co", data["trend"]
     assert data["bias"] == "tang"
 
 
@@ -136,8 +139,9 @@ def test_analysis_downtrend_is_giam(client):
     response = client.post("/api/analysis", json={"timeframe": "H1", "bars": bars})
     assert response.status_code == 200
     data = response.json()
-    for timeframe in ("H4", "H1", "M15"):
-        assert data["trend"][timeframe] == "giam", data["trend"]
+    assert data["trend"]["H4"] == "giam", data["trend"]
+    assert data["trend"]["H1"] == "giam", data["trend"]
+    assert data["trend"]["M15"] == "khong_co", data["trend"]
 
 
 def test_analysis_bias_changes_with_fundamentals(client):
@@ -246,3 +250,168 @@ def test_score_fundamentals_ranges():
     assert analysis_service.score_fundamentals(None)[0] == 0
     score, supportive, pressure = analysis_service.score_fundamentals({"dxy": "down"})
     assert score == 2 and supportive and not pressure
+
+
+def test_multi_timeframe_smaller_tf_without_lower_data_is_none():
+    candles = _linear_bars(120)
+    result = analysis_service.multi_timeframe("H1", candles)
+    assert set(result) == {"H4", "H1", "M15"}
+    assert result["H4"] and result["H1"]
+    assert result["M15"] is None
+    full = analysis_service.multi_timeframe("M15", candles)
+    assert all(full[key] for key in ("H4", "H1", "M15"))
+
+
+def test_multi_timeframe_uses_lower_data_when_given():
+    candles = _linear_bars(120)
+    lower_m15 = _linear_bars(120, t0=0)
+    result = analysis_service.multi_timeframe("H1", candles, {"M15": lower_m15})
+    assert result["M15"] == lower_m15
+
+
+def test_load_lower_timeframes_truncates_to_last_time(tmp_path, monkeypatch):
+    base = 1735689600
+    lines = ["time,open,high,low,close,volume"]
+    for i in range(60):
+        lines.append(f"{base + i * 900},2000,2005,1998,2002,100")
+    (tmp_path / "XAUUSD_M15.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    lower = analysis_service.load_lower_timeframes("H1", base + 20 * 900)
+    assert set(lower) == {"M15"}
+    times = [bar["t"] for bar in lower["M15"]]
+    assert len(times) == 21
+    assert max(times) <= base + 20 * 900
+    assert analysis_service.load_lower_timeframes("M15", base + 59 * 900) == {}
+    market_data.clear_cache()
+
+
+def test_combine_bias_skips_khong_co():
+    all_missing = {"H4": "khong_co", "H1": "khong_co", "M15": "khong_co"}
+    assert analysis_service.combine_bias(all_missing, 0) == "trung_lap"
+    assert analysis_service.combine_bias(all_missing, 10) == "tang"
+    assert analysis_service.combine_bias(all_missing, -10) == "giam"
+    assert (
+        analysis_service.combine_bias(
+            {"H4": "tang", "H1": "tang", "M15": "khong_co"}, 0
+        )
+        == "tang"
+    )
+    assert (
+        analysis_service.combine_bias(
+            {"H4": "giam", "H1": "giam", "M15": "khong_co"}, -4
+        )
+        == "giam"
+    )
+
+
+def test_analysis_sim_h1_marks_smaller_tf_khong_co(client):
+    data = client.post("/api/analysis", json={"timeframe": "H1", "seed": 11}).json()
+    assert data["trend"]["M15"] == "khong_co"
+    for value in (data["trend"]["H4"], data["trend"]["H1"]):
+        assert value in TREND_VALUES
+    assert "M15 chưa có dữ liệu riêng" in data["summary_vi"]
+    assert "không phải khuyến nghị đầu tư" in data["disclaimer"]
+
+
+def test_analysis_sim_smallest_timeframe_has_full_multi_tf(client):
+    data = client.post("/api/analysis", json={"timeframe": "M15", "seed": 3}).json()
+    assert "khong_co" not in data["trend"].values()
+    for value in data["trend"].values():
+        assert value in TREND_VALUES
+
+
+def test_analysis_sim_d1_all_smaller_tfs_khong_co(client):
+    data = client.post("/api/analysis", json={"timeframe": "D1", "seed": 3}).json()
+    assert set(data["trend"].values()) == {"khong_co"}
+    assert "Chưa có dữ liệu đa khung" in data["summary_vi"]
+    assert data["bias"] in {"tang", "giam", "trung_lap"}
+
+
+def test_analysis_user_bars_with_source_real_still_khong_co(client):
+    bars = _linear_bars(120)
+    data = client.post(
+        "/api/analysis", json={"timeframe": "H1", "bars": bars, "source": "real"}
+    ).json()
+    assert data["trend"]["M15"] == "khong_co"
+    assert data["trend"]["H4"] == "tang"
+    assert data["trend"]["H1"] == "tang"
+
+
+def _rising_csv_lines(count, step_seconds, start_t, start_price, step_price):
+    lines = ["time,open,high,low,close,volume"]
+    for i in range(count):
+        c = round(start_price + step_price * i, 4)
+        o = round(start_price + step_price * (i - 1), 4) if i > 0 else start_price
+        lines.append(
+            f"{start_t + i * step_seconds},{o},{round(max(o, c) + 0.5, 4)},"
+            f"{round(min(o, c) - 0.5, 4)},{c},100"
+        )
+    return lines
+
+
+def test_api_analysis_real_loads_each_smaller_timeframe_csv(tmp_path, monkeypatch, client):
+    base = 1735689600
+    last_h1_t = base + 199 * 3600
+    h1_lines = _rising_csv_lines(200, 3600, base, 2000.0, 1.0)
+    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(h1_lines) + "\n", encoding="utf-8")
+    m15_lines = _rising_csv_lines(797, 900, base, 2000.0, 0.25)
+    o = 2199.0
+    for i in range(120):
+        c = round(o - 1.0, 4)
+        t = last_h1_t + (i + 1) * 900
+        m15_lines.append(f"{t},{o},{round(o + 0.5, 4)},{round(c - 0.5, 4)},{c},100")
+        o = c
+    (tmp_path / "XAUUSD_M15.csv").write_text("\n".join(m15_lines) + "\n", encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    data = client.post(
+        "/api/analysis", json={"timeframe": "H1", "seed": 1, "source": "real"}
+    ).json()
+    assert data["trend"]["H1"] == "tang"
+    assert data["trend"]["H4"] == "tang"
+    assert data["trend"]["M15"] == "tang"
+    market_data.clear_cache()
+
+
+def test_api_analysis_real_d1_uses_csv_for_all_lower_timeframes(
+    tmp_path, monkeypatch, client
+):
+    base = 1735689600
+    last_d1_t = base + 44 * 86400
+    d1_lines = _rising_csv_lines(45, 86400, base, 2000.0, 2.0)
+    (tmp_path / "XAUUSD_D1.csv").write_text("\n".join(d1_lines) + "\n", encoding="utf-8")
+    for tf, seconds in (("H4", 14400), ("H1", 3600), ("M15", 900)):
+        lines = ["time,open,high,low,close,volume"]
+        for k in range(49, -1, -1):
+            i = 49 - k
+            t = last_d1_t - k * seconds
+            c = round(2000.0 + 0.5 * i, 4)
+            o = round(2000.0 + 0.5 * (i - 1), 4) if i > 0 else 2000.0
+            lines.append(f"{t},{o},{round(c + 0.5, 4)},{round(o - 0.5, 4)},{c},100")
+        (tmp_path / f"XAUUSD_{tf}.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    data = client.post(
+        "/api/analysis", json={"timeframe": "D1", "seed": 2, "source": "real"}
+    ).json()
+    assert data["trend"]["H4"] == "tang"
+    assert data["trend"]["H1"] == "tang"
+    assert data["trend"]["M15"] == "tang"
+    market_data.clear_cache()
+
+
+def test_api_analysis_real_missing_lower_csv_is_khong_co(tmp_path, monkeypatch, client):
+    base = 1735689600
+    lines = _rising_csv_lines(60, 3600, base, 2000.0, 1.0)
+    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    data = client.post(
+        "/api/analysis", json={"timeframe": "H1", "seed": 4, "source": "real"}
+    ).json()
+    assert data["trend"]["M15"] == "khong_co"
+    assert data["trend"]["H4"] in TREND_VALUES
+    assert data["trend"]["H1"] in TREND_VALUES
+    assert "M15 chưa có dữ liệu riêng" in data["summary_vi"]
+    market_data.clear_cache()

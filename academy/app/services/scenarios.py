@@ -1,6 +1,6 @@
 """Danh mục tình huống giả lập và sinh dữ liệu giá tất định theo seed.
 
-Mỗi tình huống định nghĩa các "đoạn" (segments) chuyễn động giá: mỗi đoạn có
+Mỗi tình huống định nghĩa các "đoạn" (segments) chuyển động giá: mỗi đoạn có
 số nến, xu hướng trung bình (mean), nhiễu (noise), râu nến (wick), hệ số
 khối lượng (volume), hệ số hồi về mốc (revert) và gap mở nến đầu đoạn (nếu có).
 Dữ liệu sinh bằng random.Random(seed cố định của tình huống) nên chạy lại
@@ -53,7 +53,7 @@ SCENARIOS: list[dict] = [
             "Kéo về (pullback) là điểm nhập an toàn hơn đuổi giá khi nến đã dài.",
             "SL đặt dưới đáy kéo về gần nhất, không đặt ngay sát giá vì một râu nến bình thường "
              "cũng quét được.",
-            "Khi lệnh lãi, dồn SL theo đáy nến mới để bảo vệ lợi nhuận thay vì chốt sớm vì sợ.",
+            "Khi lệnh lãi, dời SL theo đáy nến mới để bảo vệ lợi nhuận thay vì chốt sớm vì sợ.",
         ],
     },
     {
@@ -173,10 +173,10 @@ SCENARIOS: list[dict] = [
         "slippage": {"base": 0.05, "spikes": [{"from": 40, "to": 47, "value": 1.2}]},
         "events": [
             {"bar": 36, "text": "Còn 15 phút tới NFP: spread bắt đầu giãn, thanh khoản cạn dần."},
-            {"bar": 40, "text": "NFP công bố: số việc làm mạnh hơn kỳ vọng — vàng bị bán dập trong "
-                     "vài nến."},
-            {"bar": 45, "text": "Thị trường đọc lại chi tiết: lương tăng chậm — phe mua quay lại, "
-                     "giá lật chiều."},
+            {"bar": 40, "text": "NFP công bố: phe đọc 'lương tăng chậm' mua vàng ngay — giá bật "
+                     "lên trong vài nến."},
+            {"bar": 45, "text": "Thị trường đọc lại chi tiết: việc làm vẫn mạnh — phe bán áp đảo, "
+                     "giá lật đầu lao xuống."},
             {"bar": 70, "text": "Giá đã ổn định theo hướng giảm sau cú giật: xu hướng mới rõ dần."},
         ],
         "debrief": [
@@ -281,8 +281,8 @@ SCENARIOS: list[dict] = [
              "không phải tín hiệu đảo chiều.",
             "Đừng 'mua vì đã giảm nhiều' ngay sau tin xấu: thị trường có thể tiếp tục đi xa hơn "
              "logic của bạn.",
-            "Bounce đầu tiên sau tin thường chỉ là vi phạm xử lý lệnh (short covering) — chờ cấu "
-             "trúc giá xác nhận.",
+            "Đợt bật đầu tiên sau tin thường chỉ là phe bán đóng lại lệnh (short covering) — chờ "
+             "cấu trúc giá xác nhận.",
         ],
     },
     # ---------------- Khó ----------------
@@ -373,8 +373,8 @@ SCENARIOS: list[dict] = [
              "đáy.",
             "Sau đảo chiều V không có đệm để mua rẻ: phải chấp nhận nhập lệnh ở giá kém hơn mong "
              "muốn, vào từng phần.",
-            "Những ai trung lập hóa (hedging) bằng cách bán thêm khi đang lỗ thường nhân đôi tổn "
-             "thất trong chữ V.",
+            "Những ai phòng hộ (hedging) bằng cách bán thêm khi đang lỗ thường nhân đôi tổn thất "
+             "trong chữ V.",
         ],
     },
     {
@@ -416,8 +416,8 @@ SCENARIOS: list[dict] = [
             "spikes": [{"from": 20, "to": 30, "value": 2.5}, {"from": 56, "to": 60, "value": 0.8}],
         },
         "events": [
-            {"bar": 20, "text": "Tin khẩn: xung đột bùng phát. Giá vàng bật vọt, spread giãn gấp "
-                     "10 lần."},
+            {"bar": 20, "text": "Tin khẩn: xung đột bùng phát. Giá vàng bật vọt, spread giãn hơn "
+                     "gấp 10 lần."},
             {"bar": 28, "text": "Chênh lệch giá giữa các sàn giãn rộng — thanh khoản phân mảnh."},
             {"bar": 56, "text": "Tin đàm phán: rủi ro giảm dần, vàng nhường lại một phần đà tăng."},
         ],
@@ -428,8 +428,8 @@ SCENARIOS: list[dict] = [
              "thường — tính vào trước khi đặt lệnh.",
             "Chốt lời từng phần ngay khi nến dựng đứng: đà trú ẩn có thể hủy nhanh khi tin đàm "
              "phán xuất hiện.",
-            "Đuổi giá sau 3–4 nến tăng vọt thường là mua đúng đỉnh cú trú ẩn, chờ nhịp lùi mới "
-             "an toàn.",
+            "Đuổi giá sau 3–4 nến tăng vọt thường là mua đu đỉnh đợt trú ẩn, chờ nhịp lùi mới an "
+             "toàn.",
         ],
     },
     # ---------------- Siêu kỳ lạ ----------------
@@ -468,7 +468,7 @@ SCENARIOS: list[dict] = [
             {"bar": 36, "text": "Báo giá chớp nhoáng: giá tuột hơn 5% chỉ trong 3 nến, không có "
                      "tin."},
             {
-                "bar": 42,
+                "bar": 45,
                 "text": "Thanh khoản trở lại, nhà tạo lập quay vào — giá bắt đầu hồi phục.",
             },
             {"bar": 60, "text": "Giá đã hồi gần hết vùng flash crash — thị trường như chưa từng có "
@@ -477,8 +477,7 @@ SCENARIOS: list[dict] = [
         "debrief": [
             "Trong flash crash, SL khớp xa hơn rất nhiều so với giá đặt vì bên mua/bán biến mất "
              "tạm thời.",
-            "Đòn bẩy cao + flash crash = thanh toán tài khoản trong vài phút dù chỉ nắm lệnh 'an "
-             "toàn'.",
+            "Đòn bẩy cao + flash crash = cháy tài khoản trong vài phút dù chỉ nắm lệnh 'an toàn'.",
             "Không có tin thì nghi ngờ đà rơi cực nhanh: flash crash thường hồi phục, nhưng bạn "
              "phải sống sót để hưởng.",
             "Bài học số 1 của quản trị rủi ro: luôn giả định thị trường có thể biến động gấp 5 "
@@ -500,8 +499,8 @@ SCENARIOS: list[dict] = [
             "Thứ Sáu chiều, thị trường đóng cửa trong im ắng. Đêm Chủ Nhật, tin bất ngờ từ ngân "
              "hàng trung ương "
             "làm thị trường định giá lại hoàn toàn. Thứ Hai sáng mở cửa, giá bật lên gap hơn 2% — "
-             "mọi lệnh SL "
-            "nằm dưới đều bị 'nhảy qua': khớp ở giá mở cửa chứ không phải giá SL."
+             "mọi lệnh SL của phe bán "
+            "đều bị 'nhảy qua': khớp ở giá mở cửa chứ không phải giá SL."
         ),
         "objective": (
             "Trải qua rủi ro gap: quyết định giữ hay đóng lệnh trước cuối tuần khi có rủi ro tin "
@@ -535,7 +534,7 @@ SCENARIOS: list[dict] = [
              "xa hơn SL rất nhiều.",
             "Trước cuối tuần có sự kiện lớn (bầu cử, FOMC, địa chính trị): giảm size hoặc đóng "
              "hết là lựa chọn kỷ luật.",
-            "Lệnh bán trước gap lãi to, nhưng đừng quên: cơ chế gap hai chiều — ngày khác có thể "
+            "Lệnh mua trước gap lãi to, nhưng đừng quên: cơ chế gap hai chiều — ngày khác có thể "
              "gap ngược lại bạn.",
             "Trong mô phỏng này SL được khớp đúng giá SL; thực tế gap khiến lệnh khớp ở giá mở "
              "cửa — tệ hơn nhiều.",
@@ -557,7 +556,7 @@ SCENARIOS: list[dict] = [
              "nhà tạo lập "
             "rút dần báo giá để tự bảo vệ. Spread tăng từ 0.3 USD lên 6 USD. Một lệnh mua thông "
              "thường lúc này "
-            "phải trả ngay 6 USD/oz chi phí lậu (loại trừ sẵn) chưa kể trượt giá."
+            "phải trả ngay 6 USD/oz chi phí spread chưa kể trượt giá."
         ),
         "objective": (
             "Cảm nhận trực tiếp chi phí spread lúc tin: thử đặt lệnh trong lúc spread giãn và so "
@@ -591,7 +590,7 @@ SCENARIOS: list[dict] = [
         ],
     },
     {
-        "id": "truuot-gia-cuc-lon",
+        "id": "truot-gia-cuc-lon",
         "title": "Trượt giá cực lớn",
         "level": "sieu_ky_la",
         "seed": 4504,
@@ -628,11 +627,11 @@ SCENARIOS: list[dict] = [
         ],
         "debrief": [
             "Trượt giá xảy ra cả khi MỞ lệnh lẫn khi ĐÓNG lệnh — thiệt hại cộng dồn hai đầu.",
-            "Lệnh thị trường (market) nhận giá 'bất kỳ còn lại'; lệnh giới hạn (limit) giữ giá "
-             "nhưng có thể không khớp.",
+            "Lệnh thị trường (market) khớp ở giá 'còn lại trên sổ lệnh'; lệnh giới hạn (limit) "
+             "giữ giá nhưng có thể không khớp.",
             "Giờ thanh khoản mỏng (cuối phiên Á, ngày lễ): giảm size hoặc tránh hoàn toàn.",
             "Tổng chi phí ẩn của giao dịch = spread + hoa hồng + trượt giá. Với người mới, nó "
-             "thường lớn hơn cả tỷ lệ thắng.",
+             "thường quan trọng không kém tỷ lệ thắng.",
         ],
     },
     {
@@ -644,13 +643,14 @@ SCENARIOS: list[dict] = [
         "base": 2640.0,
         "reveal_from": 30,
         "start_balance": 10000.0,
-        "summary": "Hàng chục nến gần như đứng im, biên độ vài cent — rồi một cú bùng nổ dọc như "
-                    "pháo thải.",
+        "summary": "Hàng chục nến gần như đứng im, biên độ vài cent — rồi một cú bùng nổ dọc dữ "
+                    "dội.",
         "context": (
             "Một vùng giá siêu chật hẹp kéo dài suốt hai ngày: ATR lao xuống đáy nhiều năm, dân "
-             "dâm đồi gọi đây là "
-            "'nỗ lực cơn bão' (calm before the storm). Rồi từ vùng nén ép đó, giá bùng nổ dọc với "
-             "biên độ nến "
+             "giao dịch gọi đây là "
+            "'khoảng lặng trước cơn bão' (calm before the storm). Rồi từ vùng nén ép đó, giá bùng "
+             "nổ dọc với "
+            "biên độ nến "
             "gấp chục lần nến trước đó."
         ),
         "objective": (
@@ -674,7 +674,7 @@ SCENARIOS: list[dict] = [
         ],
         "debrief": [
             "Nén ép kéo dài thường đi trước bùng nổ: mức độ nén càng sâu, cú bật càng mạnh.",
-            "Bên trong vùng đứng im, spread ăn gần hết mọi lãi nhỏ — giao dịch ở đó là của quý, "
+            "Bên trong vùng đứng im, spread ăn gần hết mọi lãi nhỏ — giao dịch ở đó là lãng phí, "
              "đứng ngoài mới đúng.",
             "Lệnh phá vỡ cần SL dưới đáy vùng nén, không phải sát mép: một râu quay đầu cũng đủ "
              "quét SL sát.",
@@ -703,8 +703,8 @@ SCENARIOS: list[dict] = [
         "objective": (
             "Tồn tại trong môi trường biến động điên loạn: học giảm size theo ATR, nới SL, hạ tần "
              "suất, "
-            "và nhận ra khi nào tài khoản của bạn đang 'chơi đỏ' chỉ vì biến động, không phải vì "
-             "lệnh sai hướng."
+            "và nhận ra khi nào tài khoản của bạn đang chịu rủi ro quá mức chỉ vì biến động, "
+             "không phải vì lệnh sai hướng."
         ),
         "segments": [
             {"bars": 130, "mean": 0.0, "noise": 0.006, "wick": 2.2, "volume": 1.8, "revert": 0.06},

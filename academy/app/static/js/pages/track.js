@@ -142,7 +142,11 @@ function escapeHtml(s) {
 }
 
 const fmt1 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fmt2 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt2Fmt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function fmt2(v) {
+  const n = Number(v);
+  return isFinite(n) ? fmt2Fmt.format(n) : '—';
+}
 
 function fmtPct(v) {
   const n = Number(v);
@@ -152,7 +156,7 @@ function fmtPct(v) {
 function fmtR(v) {
   const n = Number(v);
   if (!isFinite(n)) return '—';
-  return `${n >= 0 ? '+' : ''}${fmt2.format(n)}`;
+  return `${n >= 0 ? '+' : ''}${fmt2(n)}`;
 }
 
 function fmtVnd(v) {

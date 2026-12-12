@@ -19,6 +19,7 @@ export class PaperAccount {
     this._lastTime = null;
     this._peak = this.startBalance;
     this._maxDD = 0;
+    this._maxDDPct = 0;
     this._errors = { noSl: 0, riskOver2: 0, revenge: 0 };
   }
 
@@ -246,28 +247,34 @@ export class PaperAccount {
     const eq = this.equity;
     if (eq > this._peak) this._peak = eq;
     const dd = this._peak - eq;
-    if (dd > this._maxDD) this._maxDD = dd;
+    if (dd > this._maxDD) {
+      this._maxDD = dd;
+      this._maxDDPct = this._peak > 0 ? (dd / this._peak) * 100 : 0;
+    }
   }
 
   get stats() {
     const trades = this._closed.length;
     let wins = 0;
     let losses = 0;
+    let breakeven = 0;
     let pnlSum = 0;
     for (const t of this._closed) {
-      if (t.pnl >= 0) wins += 1;
-      else losses += 1;
+      if (t.pnl > 0) wins += 1;
+      else if (t.pnl < 0) losses += 1;
+      else breakeven += 1;
       pnlSum += t.pnl;
     }
     return {
       trades,
       wins,
       losses,
+      breakeven,
       winRate: trades ? (wins / trades) * 100 : 0,
       pnl: pnlSum,
       balance: this._balance,
       maxDrawdown: this._maxDD,
-      maxDrawdownPct: this.startBalance > 0 ? (this._maxDD / this.startBalance) * 100 : 0,
+      maxDrawdownPct: this._maxDDPct,
       errors: { ...this._errors },
       openCount: this._positions.length,
     };

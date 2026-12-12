@@ -424,3 +424,43 @@ def test_api_price_rate_limit(client, monkeypatch):
         assert client.get("/api/price").status_code == 200
     response = client.get("/api/price")
     assert response.status_code == 429
+
+
+class _FakeClock:
+    def __init__(self, start: float) -> None:
+        self.now = start
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+def test_rate_limiter_sweep_removes_expired_keys(monkeypatch):
+    from app.services import rate_limit as rate_limit_module
+
+    clock = _FakeClock(1000.0)
+    monkeypatch.setattr(rate_limit_module, "time", clock)
+    limiter = RateLimiter(limit=60, window_seconds=60.0)
+    assert limiter.check("10.0.0.1")
+    assert limiter.check("10.0.0.2")
+    clock.now = 1030.0
+    assert limiter.sweep() == 0
+    assert set(limiter._hits) == {"10.0.0.1", "10.0.0.2"}
+    clock.now = 100000.0
+    assert limiter.sweep() == 2
+    assert limiter._hits == {}
+
+
+def test_rate_limiter_sweeps_automatically(monkeypatch):
+    from app.services import rate_limit as rate_limit_module
+
+    clock = _FakeClock(1000.0)
+    monkeypatch.setattr(rate_limit_module, "time", clock)
+    limiter = RateLimiter(limit=100, window_seconds=60.0, sweep_every=5)
+    for i in range(10):
+        assert limiter.check(f"10.0.0.{i}")
+    assert len(limiter._hits) == 10
+    clock.now = 100000.0
+    for i in range(5):
+        assert limiter.check(f"10.1.0.{i}")
+    assert set(limiter._hits) == {f"10.1.0.{i}" for i in range(5)}
+    assert limiter.check("10.1.0.0")

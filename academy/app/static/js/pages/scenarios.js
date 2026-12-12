@@ -1,4 +1,4 @@
-import { api, errorMessage } from './api.js';
+import { api, errorMessage } from '../api.js';
 import { load, save } from '../storage.js';
 import {
   TIMEFRAMES,

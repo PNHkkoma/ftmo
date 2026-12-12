@@ -25,6 +25,13 @@
   min-height: 18px;
 }
 
+.an-guide h2 { margin-bottom: 8px; }
+.an-guide ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.an-guide li { margin-bottom: 6px; }
+
 .an-chart-card { padding: 14px 14px 12px; }
 .an-chart-head {
   display: flex;
@@ -221,6 +228,11 @@
 }
 .an-score.pos { color: var(--green); }
 .an-score.neg { color: var(--red); }
+.an-scale {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
 .an-fund-list {
   list-style: none;
   margin: 10px 0 0;
@@ -306,4 +318,12 @@
   .an-value { font-size: 19px; }
   .an-score { font-size: 26px; }
   .an-card { padding: 13px; }
+  .an-toggle .chip { min-height: 40px; }
+  .an-text,
+  .an-trend-item,
+  .an-scen-rows > div,
+  .an-fib-list li,
+  .an-fund-list {
+    font-size: 14px;
+  }
 }

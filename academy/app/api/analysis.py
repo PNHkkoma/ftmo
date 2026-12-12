@@ -4,7 +4,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 
 from app.services import analysis as analysis_service
-from app.services import market_data
 
 router = APIRouter()
 
@@ -65,15 +64,5 @@ class AnalysisRequest(BaseModel):
 @router.post("/api/analysis")
 def api_analysis(body: AnalysisRequest) -> dict:
     bars = [candle.model_dump() for candle in body.bars] if body.bars is not None else None
-    if bars is None and body.source == "real":
-        loaded = market_data.load_history_with_source(
-            body.timeframe,
-            analysis_service.HISTORY_BARS,
-            body.seed,
-            source="real",
-            window="latest",
-        )
-        if not loaded["simulated"] and len(loaded["bars"]) >= analysis_service.MIN_BARS:
-            bars = loaded["bars"]
     fundamentals = body.fundamentals.model_dump() if body.fundamentals is not None else None
-    return analysis_service.analyze(body.timeframe, body.seed, bars, fundamentals)
+    return analysis_service.analyze(body.timeframe, body.seed, bars, fundamentals, body.source)

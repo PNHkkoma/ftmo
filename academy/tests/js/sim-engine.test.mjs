@@ -183,3 +183,29 @@ test('Đầu vào không hợp lệ bị từ chối', () => {
   assert.throws(() => acc.close(999, 2000), /Không tìm thấy lệnh/);
   assert.throws(() => acc.onBar({ t: 1, o: 1, h: 2, l: 0, c: -1 }), /Nến/);
 });
+
+test('D02: lệnh hòa vốn (pnl = 0) không tính là thắng', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const pos = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  const pnl = acc.close(pos.id, 2000, { spread: 0 });
+  approx(pnl, 0);
+  const st = acc.stats;
+  assert.equal(st.trades, 1);
+  assert.equal(st.wins, 0, 'pnl = 0 không được tính là thắng');
+  assert.equal(st.losses, 0);
+  assert.equal(st.breakeven, 1);
+  approx(st.winRate, 0);
+});
+
+test('D02: maxDrawdownPct tính từ đỉnh equity, không từ số dư ban đầu', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const p1 = acc.open({ side: 'buy', lots: 2, price: 2000, spread: 0 });
+  acc.close(p1.id, 2100);
+  approx(acc.balance, 30000);
+  const p2 = acc.open({ side: 'sell', lots: 1.5, price: 2100, spread: 0, sl: 2110 });
+  acc.close(p2.id, 2200);
+  approx(acc.balance, 15000);
+  const st = acc.stats;
+  approx(st.maxDrawdown, 15000);
+  approx(st.maxDrawdownPct, 50, 1e-9, 'sụt 15000 từ đỉnh 30000 = 50%, không phải 150%');
+});

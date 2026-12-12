@@ -14,6 +14,7 @@ const AREAS = [
   { href: '#/theo-doi', mark: 'T', title: 'Theo dõi', desc: 'Giá vàng thế giới, danh mục vàng nắm giữ, nhật ký giao dịch và cảnh báo giá.' },
   { href: '#/demo', mark: 'D', title: 'Demo huấn luyện', desc: 'Giao dịch giấy theo từng nến, đặt SL/TP, tổng kết lỗi kỷ luật sau mỗi phiên.' },
   { href: '#/phan-tich', mark: 'P', title: 'Phân tích', desc: 'Biểu đồ nến với MA, EMA, Bollinger, RSI, MACD và báo cáo phân tích như chuyên gia.' },
+  { href: '#/luyen-tin-hieu', mark: 'L', title: 'Luyện tín hiệu', desc: 'Luyện nhận diện tín hiệu trên biểu đồ, chọn Mua/Bán/Đứng ngoài và xem kết quả theo R.' },
   { href: '#/gia-lap', mark: 'G', title: 'Giả lập', desc: 'Các tình huống thị trường thực chiến từ dễ tới siêu kỳ lạ, có rút kinh nghiệm.' },
 ];
 
@@ -75,8 +76,9 @@ export async function render(root) {
         <h1>Gold Academy</h1>
         <p>Lộ trình học đầu tư và giao dịch vàng (XAU/USD và vàng vật chất) dành cho người mới:
         đi từ khái niệm cơ bản, phân tích thị trường, tới luyện phản xạ qua demo và tình huống giả lập.
-        Toàn bộ giá cả và tài khoản đều là <strong>dữ liệu mô phỏng</strong> phục vụ học tập.</p>
-        <p><span class="badge gold">Dữ liệu mô phỏng — mang tính giáo dục, không phải khuyến nghị đầu tư</span></p>
+        Tài khoản giao dịch là <strong>tài khoản ảo</strong>; biểu đồ dùng <strong>dữ liệu mô phỏng</strong>
+        hoặc <strong>giá quá khứ thật từ MT5</strong> tùy lựa chọn của bạn; giá trên thanh trên cùng là <strong>giá thật</strong>.</p>
+        <p><span class="badge gold">Tài khoản ảo — mang tính giáo dục, không phải khuyến nghị đầu tư</span></p>
         <div class="hero-stats">
           <div class="stat-chip"><b>6</b>chương</div>
           ${statLessons}

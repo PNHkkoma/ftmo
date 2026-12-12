@@ -6,6 +6,9 @@ import { atr, bollinger, closes, ema, macd, rsi, sma } from '../indicators.js';
 const BAR_COUNT = 400;
 const MIN_BARS = 40;
 const MAX_SEED = 2147483647;
+const CHART_MAIN_MIN_PX = 220;
+const CHART_CHROME_PX = 32;
+const CHART_PANE_PX = 82;
 
 const TIMEFRAMES = [
   { value: 'M15', label: 'M15 · 15 phút' },
@@ -14,7 +17,7 @@ const TIMEFRAMES = [
   { value: 'D1', label: 'D1 · 1 ngày' },
 ];
 
-const TREND_LABEL = { tang: 'Tăng', giam: 'Giảm', di_ngang: 'Đi ngang' };
+const TREND_LABEL = { tang: 'Tăng', giam: 'Giảm', di_ngang: 'Đi ngang', khong_co: 'Không có dữ liệu' };
 const BIAS_LABEL = { tang: 'Thiên hướng tăng', giam: 'Thiên hướng giảm', trung_lap: 'Trung lập' };
 const BIAS_CLASS = { tang: 'badge green', giam: 'badge red', trung_lap: 'badge' };
 const FIB_KEYS = ['23.6', '38.2', '50.0', '61.8', '78.6'];
@@ -165,6 +168,17 @@ export async function render(root) {
 
   root.innerHTML = `
     <div class="stack">
+      <section class="panel an-guide">
+        <h2>Bắt đầu thế nào?</h2>
+        <ul>
+          <li><strong>Khung thời gian</strong> — khung bạn chọn là trọng tâm; hệ thống tổng hợp thêm H4, H1, M15 để nhìn đa khung.</li>
+          <li><strong>Seed dữ liệu mô phỏng</strong> — số khởi tạo của dữ liệu giả lập: cùng seed cho cùng biểu đồ, đổi seed để tập tình huống mới.</li>
+          <li><strong>Diều hâu / Bồ câu</strong> — Fed “diều hâu” thắt chặt tiền tệ (thường gây áp lực giảm giá vàng), “bồ câu” nới lỏng (thường hỗ trợ giá vàng).</li>
+          <li><strong>MACD hist</strong> — histogram dương nghĩa là động lượng tăng đang mạnh lên, âm nghĩa là động lượng giảm chiếm ưu thế.</li>
+          <li><strong>Vô hiệu hóa</strong> — mức giá làm kịch bản sai: kịch bản tăng bị vô hiệu khi giá đóng dưới mức đó, kịch bản giảm bị vô hiệu khi giá lấy lại mức đó.</li>
+        </ul>
+      </section>
+
       <section class="panel an-controls">
         <div class="an-control">
           <label for="an-tf">Khung thời gian</label>
@@ -343,7 +357,7 @@ export async function render(root) {
       st.analysis = await api.postAnalysis({
         timeframe: st.timeframe,
         seed: st.seed,
-        bars: st.bars,
+        source: st.source,
         fundamentals: st.fundamentals,
       });
       setStatus('');
@@ -442,6 +456,7 @@ export async function render(root) {
     runAll();
   });
   el.run.addEventListener('click', runAll);
+  window.addEventListener('resize', applyChartHeight);
 
   fetchMarketSources().then((sources) => {
     const available = sources && sources.real_available ? sources.real_available : null;
@@ -478,8 +493,22 @@ export async function render(root) {
     runAnalysis();
   });
 
+  function chartPaneCount() {
+    return (st.toggles.rsi ? 1 : 0) + (st.toggles.macd ? 1 : 0) + (st.toggles.atr ? 1 : 0);
+  }
+
+  function applyChartHeight() {
+    const wrap = root.querySelector('.an-chart-wrap');
+    if (!wrap) return;
+    const width = window.innerWidth;
+    const base = width <= 480 ? 360 : width <= 860 ? 430 : 520;
+    const needed = CHART_MAIN_MIN_PX + CHART_CHROME_PX + chartPaneCount() * CHART_PANE_PX;
+    wrap.style.height = `${Math.max(base, needed)}px`;
+  }
+
   function refreshChart() {
     if (!chart || !st.bars.length) return;
+    applyChartHeight();
     const cls = closes(st.bars);
     const overlays = [];
     if (st.toggles.ma) {
@@ -577,6 +606,10 @@ export async function render(root) {
           </div>`;
       })
       .join('');
+    const missingTf = ['H4', 'H1', 'M15'].filter((tf) => trend[tf] === 'khong_co');
+    const trendNote = missingTf.length
+      ? `<p class="an-text">Khung ${missingTf.join(', ')} nhỏ hơn khung đang phân tích nên chỉ có dữ liệu riêng khi dùng “Giá thật XAU/USD (MT5)”; với dữ liệu mô phỏng hiển thị “Không có dữ liệu” và bị bỏ qua khi kết luận.</p>`
+      : '';
     const score = Number(d.fundamental_score);
     const scoreClass = score > 0 ? 'pos' : score < 0 ? 'neg' : '';
     el.report.innerHTML = `
@@ -594,6 +627,7 @@ export async function render(root) {
           <article class="an-card">
             <h3>Xu hướng đa khung</h3>
             <div class="an-trend-row">${trendItems}</div>
+            ${trendNote}
             <p class="an-text">Kết luận tổng hợp kỹ thuật và cơ bản: ${BIAS_LABEL[d.bias] || d.bias}.</p>
           </article>
           <article class="an-card">
@@ -639,6 +673,7 @@ export async function render(root) {
           <article class="an-card">
             <h3>Điểm cơ bản</h3>
             <div class="an-score ${scoreClass}">${score}/10</div>
+            <p class="an-scale">Thang điểm từ −10 (rất bất lợi) đến +10 (rất hỗ trợ giá vàng).</p>
             ${fundRecapHtml()}
           </article>
           <article class="an-card an-scenario bull">
@@ -667,6 +702,7 @@ export async function render(root) {
 
   await runAll();
   return () => {
+    window.removeEventListener('resize', applyChartHeight);
     if (chart) {
       chart.destroy();
       chart = null;

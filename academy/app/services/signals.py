@@ -23,7 +23,7 @@ _SIGNAL_TYPES: list[dict] = [
         "id": "breakout_retest",
         "name": "Phá vỡ và test lại",
         "description": (
-            "Giá vượt một vùng kháng cự bằng nến đóng cửa, rồi quay lại test "
+            "Giá vượt một vùng kháng cự bằng nến đóng cửa, rồi quay về test "
             "lại mức cũ và được giữ vững — cơ hội mua theo xu hướng mới."
         ),
         "bias": "long",
@@ -188,7 +188,7 @@ _SIGNAL_TYPES: list[dict] = [
         "name": "Giao cắt MACD tăng",
         "description": (
             "Đường MACD cắt lên trên đường tín hiệu sau một đợt giảm — động "
-            "lượng đang chuyển từ bearsang sang bên mua."
+            "lượng đang chuyển từ phe bán sang bên mua."
         ),
         "bias": "long",
         "timeframe": "M15",
@@ -196,7 +196,7 @@ _SIGNAL_TYPES: list[dict] = [
         "explanation": (
             "Sau đợt giảm, động lượng hồi phục dần và tại nến tín hiệu đường "
             "MACD đã cắt lên trên đường tín hiệu (histogram chuyển sang dương "
-            "lần đầu tiên). Crossover MACD thường báo hiệu bắt đầu nhịp tăng "
+            "lần đầu tiên). Cú giao cắt MACD thường báo hiệu bắt đầu nhịp tăng "
             "mới; kết hợp với giá còn thấp thì điểm mua có tỷ lệ thuận lợi."
         ),
         "checklist": [
@@ -243,8 +243,8 @@ _SIGNAL_TYPES: list[dict] = [
         "regime": "range",
         "explanation": (
             "Kháng cự {level:.2f} USD bị chọc thủng nhưng nến không đóng cửa "
-            "trên mức — {verdict} Khi cú phá vỡ thất bại, đám đông mua đu "
-            "phá vỡ bị mắc kẹt và buộc cắt lỗ, tạo lực đẩy giá xuống. Đứng "
+            "trên mức — {verdict} Khi cú phá vỡ thất bại, đám đông mua đu theo "
+            "cú phá vỡ bị mắc kẹt và buộc cắt lỗ, tạo lực đẩy giá xuống. Đứng "
             "ngoài hoặc bán ngược hướng đều là lựa chọn đúng."
         ),
         "checklist": [

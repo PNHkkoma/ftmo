@@ -43,11 +43,11 @@ const TYPE_INFO = {
     description: 'Nến có bóng trên dài (tối thiểu 2/3 chiều dài nến) xuất hiện tại vùng kháng cự.',
   },
   rsi_bull_divergence: {
-    name: 'Phân kỳ RSI tăng',
+    name: 'Phân kỳ tăng RSI',
     description: 'Giá lập đáy thấp hơn nhưng RSI lại lập đáy cao hơn — lực bán yếu dần.',
   },
   rsi_bear_divergence: {
-    name: 'Phân kỳ RSI giảm',
+    name: 'Phân kỳ giảm RSI',
     description: 'Giá lập đỉnh cao hơn nhưng RSI lại lập đỉnh thấp hơn — lực mua yếu dần.',
   },
   ema_pullback_up: {
@@ -55,23 +55,23 @@ const TYPE_INFO = {
     description: 'Xu hướng tăng, giá kéo về vùng EMA rồi tiếp tục đi lên.',
   },
   ema_pullback_down: {
-    name: 'Kéo về EMA trong xu hướng giảm',
+    name: 'Hồi về EMA trong xu hướng giảm',
     description: 'Xu hướng giảm, giá hất lên vùng EMA rồi tiếp tục đi xuống.',
   },
   macd_cross: {
-    name: 'Giao cắt MACD',
+    name: 'Giao cắt MACD tăng',
     description: 'Đường MACD cắt lên hoặc cắt xuống đường tín hiệu (signal 9).',
   },
   bollinger_squeeze_break: {
-    name: 'Bóp Bollinger rồi bung',
+    name: 'Bóp nén Bollinger rồi bung lên',
     description: 'Dải Bollinger thu hẹp (biến động thấp) rồi giá bứt phá vượt dải.',
   },
   false_breakout: {
-    name: 'Phá vỡ giả (bẫy)',
+    name: 'Phá vỡ giả (bẫy phá vỡ)',
     description: 'Giá vượt mức cũ nhưng đóng cửa quay ngược — bẫy phá vỡ, nên tránh hoặc đánh ngược.',
   },
   choppy_no_trade: {
-    name: 'Thị trường nhiễu, nên đứng ngoài',
+    name: 'Thị trường nhiễu — đứng ngoài',
     description: 'Giá đi ngang hỗn loạn, không có tín hiệu rõ ràng — không vào lệnh.',
   },
 };
@@ -143,7 +143,7 @@ export function evaluateTrade(input = {}) {
 }
 
 /**
- * Gợi ý SL/TP theo ATR: SL = 1,5×ATR, TP = 3×ATR (tỉ lệ risco:lời 1:2).
+ * Gợi ý SL/TP theo ATR: SL = 1,5×ATR, TP = 3×ATR (tỉ lệ rủi ro:lời 1:2).
  * Trả về { sl, tp } đã làm tròn 2 số lẻ, hoặc null nếu đầu vào không hợp lệ.
  */
 export function suggestLevels(entry, atrValue, choice) {
@@ -526,6 +526,7 @@ export async function render(root) {
       state.types = [];
     }
     renderTypeOptions();
+    renderTypeTable();
   }
 
   /* ---- Biểu đồ câu hỏi ---- */
@@ -771,7 +772,11 @@ export async function render(root) {
       return;
     }
     els.quickBadge.classList.remove('hidden');
-    els.quickBadge.textContent = `Nhanh 10 đề — đang làm đề ${Math.min(state.quick.done + 1, state.quick.total)}/${state.quick.total}`;
+    if (state.quick.done >= state.quick.total) {
+      els.quickBadge.textContent = `Nhanh 10 đề — hoàn thành ${state.quick.done}/${state.quick.total}`;
+    } else {
+      els.quickBadge.textContent = `Nhanh 10 đề — đang làm đề ${Math.min(state.quick.done + 1, state.quick.total)}/${state.quick.total}`;
+    }
   }
 
   async function newDrill() {
@@ -917,6 +922,7 @@ export async function render(root) {
     save(STATS_KEY, state.stats);
     renderStatsBar();
     renderTypeTable();
+    if (q.submit) q.submit.textContent = 'Đã chốt';
     if (state.quick) {
       const qk = state.quick;
       qk.done += 1;
@@ -926,6 +932,7 @@ export async function render(root) {
       const rNum = Number(r);
       if (trade && isFinite(rNum)) qk.rSum += rNum;
       qk.rows.push({ type: d.type, correct });
+      renderQuickBadge();
     }
     renderResult({ choice, correct, r, trade, note });
     if (state.quick && state.quick.done >= state.quick.total) renderQuickSummary();

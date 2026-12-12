@@ -114,7 +114,7 @@ def test_spread_profile_changes_during_news_windows(client):
 
 
 def test_slippage_profile_changes_during_thin_liquidity(client):
-    data = client.get("/api/scenarios/truuot-gia-cuc-lon").json()
+    data = client.get("/api/scenarios/truot-gia-cuc-lon").json()
     normal = data["slippage"][0]
     peak = max(data["slippage"])
     assert peak >= normal * 10
@@ -146,7 +146,7 @@ def test_service_level_bars_deterministic():
         "flash-crash",
         "gap-cuoi-tuan",
         "spread-gian-x20",
-        "truuot-gia-cuc-lon",
+        "truot-gia-cuc-lon",
         "gia-dung-im-bung-no",
         "bien-dong-hai-chieu-dien-loan",
     ],
