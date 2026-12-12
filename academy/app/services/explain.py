@@ -16,6 +16,8 @@ TF_SECONDS = market_data.TF_SECONDS
 HIGHER_TF = {"M15": "H4", "H1": "H4", "H4": "D1", "D1": "D1"}
 # Tin cách giờ mở nến tối đa 15 phút vẫn tính là trùng nến (hợp đồng: 900 giây).
 NEWS_WINDOW_BEFORE = 900
+# "Vào lệnh sát tin" chỉ khi tin ra trong vòng 24 giờ kể từ lúc nến vào lệnh đóng.
+KNOWN_EVENT_MAX_WAIT = 86400
 ATR_PERIOD = 14
 MEDIAN_BARS = 100
 AFTER_BARS = 40
@@ -265,9 +267,11 @@ def _public_events_items(items: list[dict], now: int | None) -> list[dict]:
 def _known_big_news(entry_time: int, exit_time: int, key_t: int, tf_sec: int) -> list[dict]:
     """Tin impact 3 của Mỹ (trừ trợ cấp tuần) từ giờ đóng nến vào lệnh trở đi,
     trùng nến then chốt: từ 15 phút trước giờ mở nến tới hết nến
-    (tin nằm giữa nến — ví dụ NFP 13:30 trong nến H1 mở 13:00 — cũng được tính)."""
+    (tin nằm giữa nến — ví dụ NFP 13:30 trong nến H1 mở 13:00 — cũng được tính).
+    Chỉ tính tin ra trong 24 giờ sau khi vào lệnh: lệnh giữ nhiều ngày gặp tin là
+    chuyện tất nhiên, không phải lỗi vào lệnh sát tin."""
     out = []
-    for event in context.calendar_between(entry_time, exit_time):
+    for event in context.calendar_between(entry_time, exit_time + tf_sec - 1):
         if event.get("country") != "US" or event.get("impact") != 3:
             continue
         if str(event.get("code") or "") in _JOBLESS_CODES:
@@ -275,7 +279,8 @@ def _known_big_news(entry_time: int, exit_time: int, key_t: int, tf_sec: int) ->
         if not (key_t - NEWS_WINDOW_BEFORE <= event["t"] < key_t + tf_sec):
             continue
         # Chỉ tính tin từ giờ đóng nến vào lệnh trở đi (chịu sai số 900 giây).
-        if event["t"] + NEWS_WINDOW_BEFORE < entry_time + tf_sec:
+        wait = event["t"] - (entry_time + tf_sec)
+        if not -NEWS_WINDOW_BEFORE <= wait <= KNOWN_EVENT_MAX_WAIT:
             continue
         out.append(event)
     return out
@@ -425,8 +430,10 @@ def _counter_trend(timeframe: str, entry_time: int, atr: float, direction: int) 
     """EMA20 ngược hướng lệnh (và lệch đủ 0.3A) ở cả khung hiện tại lẫn khung lớn hơn."""
     threshold = 0.3 * atr
     checked = []
+    decided_at = entry_time + TF_SECONDS[timeframe]
     for tf in dict.fromkeys((timeframe, HIGHER_TF[timeframe])):
-        index = market_data.index_at(tf, entry_time)
+        # Chỉ dùng nến đã đóng lúc quyết định; nến khung lớn đang chạy chứa giá tương lai.
+        index = market_data.index_at(tf, decided_at - TF_SECONDS[tf])
         rows = market_data.real_rows(tf)
         if index is None or rows is None:
             return False, ""
@@ -530,6 +537,9 @@ def explain_trade(payload: dict) -> dict:
     key_news = context.calendar_between(key_t - NEWS_WINDOW_BEFORE, key_t + tf_sec - 1)
     key_events_items = _events_covering(key_t, tf_sec)
     impact3_news = [e for e in key_news if e.get("impact") == 3]
+    if not impact3_news and shock is not None and shock >= 3:
+        # Lịch MT5 xếp vài tin lớn (như biên bản họp Fed) ở mức vừa; nến giật mạnh thì vẫn tính.
+        impact3_news = key_news
     has_key_news = bool(impact3_news or key_events_items)
     known_news = _known_big_news(entry_time, exit_time, key_t, tf_sec)
 
@@ -750,7 +760,7 @@ def explain_trade(payload: dict) -> dict:
         add("counter_trend", GROUP_AVOIDABLE, text, text)
 
     # 9. Cắt lỗ quá chặt so với biến động bình thường.
-    if sl is not None and risk < 1.0 * atr:
+    if sl is not None and risk < 0.995 * atr:
         tight_ratio = _fmt(risk / atr, 1)
         add(
             "tight_sl",

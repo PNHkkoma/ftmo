@@ -41,13 +41,13 @@ Tin lớn "biết trước": impact 3 của Mỹ (bỏ đơn trợ cấp thất 
 Yếu tố (mỗi yếu tố `{code,title,text,group}`; group: `market` | `avoidable` | `normal` | `info`), xét theo thứ tự, gom tất cả yếu tố đúng:
 1. `weekend_gap` (avoidable): nến ra cách nến trước > 24 giờ và giá mở nến ra đã vượt SL.
 2. `gap` (market): giá mở nến ra vượt SL nhưng không qua cuối tuần.
-3. `news_shock` (market): shock ≥ 2 và có tin/sự kiện trùng nến then chốt (lịch impact 3, hoặc mục events.json phủ nến đó).
-4. `known_event` (avoidable): shock ≥ 1.5 và có tin lớn biết trước trùng nến then chốt. Text nêu tên tin, giờ, số thực tế và kỳ trước nếu có, và câu: tin này có sẵn trong lịch trước khi bạn vào lệnh N giờ.
+3. `news_shock` (market): shock ≥ 2 và có tin/sự kiện trùng nến then chốt (lịch impact 3, hoặc mục events.json phủ nến đó; shock ≥ 3 thì lịch impact 2 cũng tính).
+4. `known_event` (avoidable): shock ≥ 1.5 và có tin lớn biết trước trùng nến then chốt (kể cả khi nến đó là nến ra), tin ra trong 24 giờ sau khi nến vào lệnh đóng. Text nêu tên tin, giờ, số thực tế và kỳ trước nếu có, và câu: tin này có sẵn trong lịch trước khi bạn vào lệnh N giờ.
 5. `unexplained_shock` (market): shock ≥ 3 và không có tin nào. Text gọn một câu: kho tin không ghi nhận sự kiện nào trùng lúc đó.
 6. `news_drift` (market): lệnh lỗ, chưa có `news_shock`, và có mục events.json phủ nến then chốt. Title "Giá trôi ngược khi thị trường phản ứng với tin lớn" (verdict.title trùng ý); text nêu tên sự kiện, nến then chốt đi ngược bao nhiêu USD, và nói rõ không có cú giật lớn mà giá đi ngược dần.
 7. `no_sl` (avoidable).
-8. `counter_trend` (avoidable): tại nến vào, EMA20 so với EMA50 ngược hướng lệnh ở cả khung hiện tại lẫn khung lớn hơn (M15,H1→H4; H4→D1; D1 chỉ xét D1), và |EMA20−EMA50| ≥ 0.3A. Text cho người mới: "Lúc bạn mua, giá đang trong xu hướng giảm ở cả khung … (EMA20 nằm dưới EMA50)" (bán: xu hướng tăng, EMA20 nằm trên EMA50).
-9. `tight_sl` (avoidable): có SL và risk < 1.0·A.
+8. `counter_trend` (avoidable): lúc nến vào đóng cửa, chỉ dùng nến đã đóng ở mỗi khung, EMA20 so với EMA50 ngược hướng lệnh ở cả khung hiện tại lẫn khung lớn hơn (M15,H1→H4; H4→D1; D1 chỉ xét D1), và |EMA20−EMA50| ≥ 0.3A. Text cho người mới: "Lúc bạn mua, giá đang trong xu hướng giảm ở cả khung … (EMA20 nằm dưới EMA50)" (bán: xu hướng tăng, EMA20 nằm trên EMA50).
+9. `tight_sl` (avoidable): có SL và risk < 0.995·A (đặt đúng 1 ATR thì không tính).
 10. `chase` (avoidable): dir·(entry−EMA20) ≥ 2.5·A.
 11. `poor_rr` (info): có SL, TP và |tp−entry|/risk < 1.
 12. `swept_then_right` (info): thua vì SL, và trong 40 nến sau đó giá đạt TP (không có TP: đạt entry + 1·risk theo hướng lệnh).
@@ -78,7 +78,7 @@ Thống kê: vào giá đóng nến i cộng spread phía mua, SL 1.5A, TP 3A, t
 Đọc `app/data/scenarios.json`; cắt nến thật [from,to]. Trả: `id,title,level,context,objective,timeframe,reveal_from(=start),bars,spread:[s từng nến],slippage:[0...],events:[{bar,t,text,kind:"calendar"|"news",url?,id?}],debrief,start_balance:10000,period:{from,to}`. `events` sinh từ context: lịch impact 3 (và impact 2 nếu tổng < 12); mục news đặt ở nến đầu tiên có t ≥ `reveal` của sự kiện (không phải `from`), text là câu `flash`, kèm trường `id`; tình huống kết thúc trước `reveal` thì không có mục đó. Không dữ liệu: 503.
 
 ## Phân tích
-`at` (epoch) bỏ trống = mới nhất. Chỉ dùng nến ≤ at. Trả thêm: `as_of`; `macro_auto:{real_yield:{dir,value,change,date}, dxy:{...}, fed:{dir,rate,last_change,date}}` (so 20 điểm; ngưỡng phẳng: lợi suất 0.05, USD 0.5%; fed: đổi trong 180 ngày gần nhất, tăng=hawkish, giảm=dovish, không=neutral), dùng làm mặc định khi người dùng không gửi; `recent:[lịch impact 3 + news 7 ngày trước; mục news chỉ lấy khi đã công chúng (reveal ≤ at) và hiện bằng câu flash]`; `upcoming:[lịch impact 3 trong 7 ngày sau, chỉ tên, giờ, kỳ trước — không có dự báo]`; `lookback` khi at cách nến cuối ≥ 24 nến: kịch bản nào kích hoạt trước trong 24 nến sau và giá đi bao xa.
+`at` (epoch) bỏ trống = mới nhất. Chỉ dùng nến ĐÃ ĐÓNG tại `at`, ở mọi khung; số vĩ mô chỉ lấy ngày trước đó; `as_of` là lúc nến cuối đóng cửa. Trả thêm: `as_of`; `macro_auto:{real_yield:{dir,value,change,date}, dxy:{...}, fed:{dir,rate,last_change,date}}` (so 20 điểm; ngưỡng phẳng: lợi suất 0.05, USD 0.5%; fed: đổi trong 180 ngày gần nhất, tăng=hawkish, giảm=dovish, không=neutral), dùng làm mặc định khi người dùng không gửi; `recent:[lịch impact 3 + news 7 ngày trước; mục news chỉ lấy khi đã công chúng (reveal ≤ at) và hiện bằng câu flash]`; `upcoming:[lịch impact 3 trong 7 ngày sau, chỉ tên, giờ, kỳ trước — không có dự báo]`; `lookback` khi at cách nến cuối ≥ 24 nến: kịch bản nào kích hoạt trước trong 24 nến sau và giá đi bao xa.
 
 ## Phép thử cho kho huyền thoại: `services/experiments.py`
 Tính từ D1 thật (và macro), cache theo mtime. Mỗi phép thử trả `{title, rows:[{label,value}], conclusion}`; `conclusion` phải trung thực, kể cả khi dữ liệu **không** ủng hộ bài học.

@@ -33,3 +33,12 @@ Gemini kết luận CHUA_DAT: 12/12 lỗi vòng trước đã sửa, còn 2 S2 d
 - Nghi ngờ về con số 837 nhịp hồi: công bố cách tính trong `scripts/lesson_stats.py`, chạy lại ra đúng số.
 - Từ phát hiện này thêm hai trường `reveal` và `flash`: phiên phát lại chỉ thấy điều người ta biết lúc đó.
 - Bỏ số "dự báo" của lịch MT5: đó là ước tính của MetaQuotes, không phải đồng thuận thị trường, và sai rất xa. Chỉ hiện số thực tế và kỳ trước.
+
+## Tự kiểm độc lập trước khi đưa lên (12/12/2026)
+Viết bộ tính riêng, không dùng chung mã với trang, so với API trên các lệnh ngẫu nhiên. Tìm và sửa:
+- Phân tích ở quá khứ và yếu tố `counter_trend` dùng cả nến chưa đóng (nhìn trước tương lai). Nay chỉ dùng nến đã đóng ở mọi khung.
+- SL đặt đúng 1 ATR bị gọi là quá chặt vì sai số làm tròn. Ngưỡng nay là 0,995 ATR.
+- "Vào lệnh sát tin" áp cả cho lệnh giữ nhiều tuần. Nay chỉ khi tin ra trong 24 giờ.
+- Bị quét ngay trong nến có tin mà tin ra giữa nến thì tin bị bỏ sót.
+- Nến giật từ 3 lần trở lên trùng tin mức vừa (như biên bản họp Fed) bị gọi là nhịp bình thường.
+Lượt cuối 700 lệnh: không còn lệch.

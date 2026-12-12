@@ -1052,3 +1052,61 @@ def test_explain_with_now_hides_calendar_actual_after_now(env, client):
     assert "(thực tế 50,0, kỳ trước 49,0)" in ended["factors"][0]["text"]
     ended_events = {event["t"]: event for event in ended["events"]}
     assert ended_events[future_t]["actual"] == "50,0"
+
+
+def _known_event_codes(env, client, entry_hour, exit_hour):
+    """Chuỗi H1 phẳng, nến 13:00 ngày START sập đúng lúc NFP 13:30 ra; trả mã các yếu tố."""
+    bars = [_bar(i - 60, FLAT) for i in range(160)]
+    bars[13 + 60] = _bar(13, (2000.0, 2001.0, 1984.0, 1986.0))
+    _write_tf(env, "H1", bars)
+    nfp = {
+        "t": START + 13 * 3600 + 1800, "country": "US", "code": "nonfarm-payrolls",
+        "name": "Nonfarm Payrolls", "impact": 3, "unit": 4, "mult": 1, "digits": 0,
+        "actual": 200.0, "forecast": None, "previous": None, "revised": None,
+    }  # fmt: skip
+    (env / "calendar.json").write_text(json.dumps([nfp]), encoding="utf-8")
+    response = _post(
+        client,
+        entry_time=START + entry_hour * 3600,
+        exit_time=START + exit_hour * 3600,
+        exit=1994.0,
+        sl=1994.0,
+        reason="sl",
+    )
+    assert response.status_code == 200
+    return [f["code"] for f in response.json()["factors"]]
+
+
+def test_known_event_counts_when_stopped_inside_the_news_bar(env, client):
+    """Bị quét ngay trong nến có tin: tin ra giữa nến vẫn phải được nhận."""
+    assert "known_event" in _known_event_codes(env, client, entry_hour=10, exit_hour=13)
+
+
+def test_known_event_is_not_blamed_after_a_long_hold(env, client):
+    """Vào lệnh hơn 24 giờ trước tin thì không gọi là vào sát tin."""
+    codes = _known_event_codes(env, client, entry_hour=-14, exit_hour=13)
+    assert "known_event" not in codes
+    assert "news_shock" in codes
+
+
+def test_medium_news_explains_a_very_large_bar(env, client):
+    """Nến giật từ 3 lần trở lên trùng tin mức vừa thì không được gọi là nhịp bình thường."""
+    bars = [_bar(i - 60, FLAT) for i in range(160)]
+    bars[13 + 60] = _bar(13, (2000.0, 2001.0, 1960.0, 1962.0))
+    _write_tf(env, "H1", bars)
+    minutes = {
+        "t": START + 13 * 3600 + 1800, "country": "US", "code": "retail-sales-mm",
+        "name": "Retail Sales m/m", "impact": 2, "unit": 1, "mult": 0, "digits": 1,
+        "actual": 0.5, "forecast": None, "previous": 0.1, "revised": None,
+    }  # fmt: skip
+    (env / "calendar.json").write_text(json.dumps([minutes]), encoding="utf-8")
+    data = _post(
+        client,
+        entry_time=START + 10 * 3600,
+        exit_time=START + 13 * 3600,
+        exit=1994.0,
+        sl=1994.0,
+        reason="sl",
+    ).json()
+    assert "news_shock" in [f["code"] for f in data["factors"]]
+    assert data["verdict"]["code"] == "market"

@@ -180,7 +180,7 @@ def test_response_structure(client, env):
     data = response.json()
     assert set(data) == EXPECTED_KEYS
     assert data["timeframe"] == "H1"
-    assert data["as_of"] == "2024-01-17T15:00:00Z"
+    assert data["as_of"] == "2024-01-17T16:00:00Z"  # lúc nến cuối đóng cửa
     # `bars`: tối đa 300 nến dùng để phân tích, kết thúc tại nến mới nhất.
     assert 0 < len(data["bars"]) <= 300
     assert data["bars"][-1]["t"] == int(datetime(2024, 1, 17, 15, tzinfo=timezone.utc).timestamp())
@@ -249,8 +249,8 @@ def test_fundamentals_override_macro_auto(client, env):
 def test_at_limits_candles_and_enables_lookback(client, env):
     data = client.post("/api/analysis", json={"timeframe": "H1", "at": AT_100H}).json()
     assert data["as_of"] == "2024-01-05T04:00:00Z"
-    # bars kết thúc đúng tại `at` để giao diện vẽ đúng thời điểm.
-    assert data["bars"][-1]["t"] == AT_100H
+    # Nến cuối phải đã đóng tại `at`; nến đang chạy chứa giá tương lai.
+    assert data["bars"][-1]["t"] + 3600 == AT_100H
     assert data["lookback"] is not None
     lookback = data["lookback"]
     assert set(lookback) == {"side", "bar", "t", "trigger", "extreme", "move", "text"}
@@ -460,8 +460,8 @@ def test_load_lower_timeframes_truncates_to_last_time(tmp_path, monkeypatch):
     lower = analysis_service.load_lower_timeframes("H1", base + 20 * 900)
     assert set(lower) == {"M15"}
     times = [bar["t"] for bar in lower["M15"]]
-    assert len(times) == 21
-    assert max(times) <= base + 20 * 900
+    assert len(times) == 20
+    assert max(times) + 900 == base + 20 * 900
     market_data.clear_cache()
 
 
@@ -495,3 +495,27 @@ def test_fundamentals_from_macro_maps_dirs():
         "geopolitics": "normal",
         "cb_buying": "normal",
     }
+
+
+def test_analysis_ignores_every_price_after_at(client, env, tmp_path):
+    """Đổi toàn bộ giá từ `at` trở đi thì báo cáo tại `at` không được đổi (trừ mục Nhìn lại)."""
+
+    def report():
+        market_data.clear_cache()
+        data = client.post("/api/analysis", json={"timeframe": "H1", "at": AT_100H}).json()
+        return {k: v for k, v in data.items() if k not in {"lookback", "recent"}}
+
+    before = report()
+    for name in ("M15", "H1", "H4", "D1"):
+        path = next(iter(tmp_path.rglob(f"XAUUSD_{name}.csv")), None)
+        if path is None:
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        changed = [lines[0]]
+        for line in lines[1:]:
+            cells = line.split(",")
+            if int(cells[0]) >= AT_100H:
+                cells[1:5] = ["900", "950", "850", "875"]
+            changed.append(",".join(cells))
+        path.write_text("\n".join(changed) + "\n", encoding="utf-8")
+    assert report() == before

@@ -1,4 +1,4 @@
-"""Phân tích kỹ thuật + cơ bản trên nến thật, chỉ dùng nến có giờ mở ≤ `at`.
+"""Phân tích kỹ thuật + cơ bản trên nến thật, chỉ dùng nến đã đóng tại `at`.
 
 Đa khung M15/H1/H4/D1 đều cắt tại `at`. Thiếu dữ liệu thật thì báo
 DataUnavailable (API trả 503); không còn dữ liệu mô phỏng ở bất kỳ đâu.
@@ -100,8 +100,8 @@ def multi_timeframe(timeframe, candles, lower=None):
     return result
 
 
-def load_lower_timeframes(timeframe, last_t):
-    """Khung nhỏ hơn cho đa khung; chỉ lấy nến có giờ mở ≤ last_t."""
+def load_lower_timeframes(timeframe, moment):
+    """Khung nhỏ hơn cho đa khung; chỉ lấy nến đã đóng tại thời điểm moment."""
     lower = {}
     for key in TREND_KEYS:
         if TF_SECONDS[key] >= TF_SECONDS[timeframe]:
@@ -109,7 +109,7 @@ def load_lower_timeframes(timeframe, last_t):
         rows = market_data.real_rows(key)
         if not rows:
             continue
-        usable = [row for row in rows if row[0] <= last_t]
+        usable = rows[: _cut_at(rows, key, moment)]
         if len(usable) < MIN_TREND_BARS:
             continue
         lower[key] = [
@@ -444,11 +444,11 @@ def _parse_day(text: str) -> datetime | None:
 
 
 def _macro_dir_value(points, day: str, threshold: float) -> dict:
-    """Giá trị gần nhất ≤ ngày, thay đổi so với 20 điểm trước, hướng theo ngưỡng phẳng."""
+    """Số liệu gần nhất TRƯỚC ngày đó (số của ngày nào thường công bố ngày hôm sau)."""
     empty = {"dir": "flat", "value": None, "change": None, "date": None}
     if not points:
         return empty
-    upto = [p for p in points if p[0] <= day]
+    upto = [p for p in points if p[0] < day]
     if not upto:
         return empty
     value = float(upto[-1][1])
@@ -577,7 +577,7 @@ def build_upcoming(t_at: int) -> list[dict]:
 
 def build_lookback(timeframe: str, rows: list[tuple], cut: int, scenarios: dict) -> dict | None:
     """Khi `at` cách nến cuối ≥ 24 nến: kịch bản nào kích hoạt trước trong 24 nến sau."""
-    window = rows[cut + 1 : cut + 1 + LOOKBACK_BARS]
+    window = rows[cut : cut + LOOKBACK_BARS]
     if len(window) < LOOKBACK_BARS:
         return None
     bull = float(scenarios["bull"]["trigger"])
@@ -716,11 +716,11 @@ def build_summary(
     return " ".join(parts)
 
 
-def _cut_at(rows: list[tuple], at: int | None) -> int:
-    """Số nến được dùng: toàn bộ, hoặc chỉ nến có giờ mở ≤ at."""
+def _cut_at(rows: list[tuple], timeframe: str, at: int | None) -> int:
+    """Số nến được dùng: toàn bộ, hoặc chỉ nến đã đóng tại `at` (không nhìn trước tương lai)."""
     if at is None:
         return len(rows)
-    return max(bisect.bisect_right(rows, at, key=lambda row: row[0]), 0)
+    return bisect.bisect_right(rows, at - TF_SECONDS[timeframe], key=lambda row: row[0])
 
 
 def analyze(timeframe: str, at: int | None = None, fundamentals: dict | None = None) -> dict:
@@ -730,7 +730,7 @@ def analyze(timeframe: str, at: int | None = None, fundamentals: dict | None = N
     rows = market_data.real_rows(timeframe)
     if not rows:
         raise market_data.DataUnavailable(f"Chưa có dữ liệu giá XAU/USD cho khung {timeframe}.")
-    cut = _cut_at(rows, at)
+    cut = _cut_at(rows, timeframe, at)
     if cut < MIN_BARS:
         raise market_data.DataUnavailable(
             "Chưa đủ dữ liệu giá thật trước thời điểm phân tích (cần ít nhất "
@@ -748,9 +748,11 @@ def analyze(timeframe: str, at: int | None = None, fundamentals: dict | None = N
         for row in rows[max(0, cut - HISTORY_BARS) : cut]
     ]
     as_of_ts = candles[-1]["t"]
-    as_of = market_data.iso_from_ts(as_of_ts)
-    day = datetime.fromtimestamp(as_of_ts, tz=timezone.utc).strftime("%Y-%m-%d")
-    lower = load_lower_timeframes(timeframe, as_of_ts)
+    # Lúc nến cuối đóng cửa: mọi khung khác và tin tức cũng chỉ được biết tới đây.
+    known_at = as_of_ts + TF_SECONDS[timeframe]
+    as_of = market_data.iso_from_ts(known_at)
+    day = datetime.fromtimestamp(known_at, tz=timezone.utc).strftime("%Y-%m-%d")
+    lower = load_lower_timeframes(timeframe, known_at)
     tf_map = multi_timeframe(timeframe, candles, lower)
     trend = {}
     for key in TREND_KEYS:
@@ -799,8 +801,8 @@ def analyze(timeframe: str, at: int | None = None, fundamentals: dict | None = N
         "bias": bias,
         "scenarios": scenarios,
         "macro_auto": macro_auto,
-        "recent": build_recent(timeframe, as_of_ts),
-        "upcoming": build_upcoming(as_of_ts),
+        "recent": build_recent(timeframe, known_at - 1),
+        "upcoming": build_upcoming(known_at - 1),
         "lookback": lookback,
         "summary_vi": summary,
         "disclaimer": DISCLAIMER,
