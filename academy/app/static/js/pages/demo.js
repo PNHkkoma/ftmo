@@ -328,49 +328,53 @@ export function createReplaySession(container, config) {
       els.positions.innerHTML = '<p class="muted small">Chưa có lệnh nào đang mở.</p>';
     } else {
       els.positions.innerHTML = `
-        <table class="table">
-          <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Giá mở</th><th class="num">Lãi/lỗ</th><th></th></tr></thead>
-          <tbody>
-            ${positions
-              .map(
-                (p) => `
-            <tr>
-              <td>#${p.id}</td>
-              <td>${tradeSideLabel(p.side)}</td>
-              <td class="num">${fmtPrice(p.lots)}</td>
-              <td class="num">${fmtPrice(p.openPrice)}</td>
-              <td class="num ${pnlClass(account.floatingPnl(p))}">${fmtMoney(account.floatingPnl(p))}</td>
-              <td><button type="button" class="btn small danger js-close" data-id="${p.id}">Đóng</button></td>
-            </tr>`
-              )
-              .join('')}
-          </tbody>
-        </table>`;
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Giá mở</th><th class="num">Lãi/lỗ</th><th></th></tr></thead>
+            <tbody>
+              ${positions
+                .map(
+                  (p) => `
+              <tr>
+                <td>#${p.id}</td>
+                <td>${tradeSideLabel(p.side)}</td>
+                <td class="num">${fmtPrice(p.lots)}</td>
+                <td class="num">${fmtPrice(p.openPrice)}</td>
+                <td class="num ${pnlClass(account.floatingPnl(p))}">${fmtMoney(account.floatingPnl(p))}</td>
+                <td><button type="button" class="btn small danger js-close" data-id="${p.id}">Đóng</button></td>
+              </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>`;
     }
     const closed = account.closedTrades.slice(-10).reverse();
     if (!closed.length) {
       els.closed.innerHTML = '<p class="muted small">Chưa có lệnh nào được đóng.</p>';
     } else {
       els.closed.innerHTML = `
-        <table class="table">
-          <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num">Lãi/lỗ</th><th>Lý do</th></tr></thead>
-          <tbody>
-            ${closed
-              .map(
-                (t) => `
-            <tr>
-              <td>#${t.id}</td>
-              <td>${tradeSideLabel(t.side)}</td>
-              <td class="num">${fmtPrice(t.lots)}</td>
-              <td class="num">${fmtPrice(t.openPrice)}</td>
-              <td class="num">${fmtPrice(t.closePrice)}</td>
-              <td class="num ${pnlClass(t.pnl)}">${fmtMoney(t.pnl)}</td>
-              <td class="small">${reasonLabel(t.reason)}</td>
-            </tr>`
-              )
-              .join('')}
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num">Lãi/lỗ</th><th>Lý do</th></tr></thead>
+            <tbody>
+              ${closed
+                .map(
+                  (t) => `
+              <tr>
+                <td>#${t.id}</td>
+                <td>${tradeSideLabel(t.side)}</td>
+                <td class="num">${fmtPrice(t.lots)}</td>
+                <td class="num">${fmtPrice(t.openPrice)}</td>
+                <td class="num">${fmtPrice(t.closePrice)}</td>
+                <td class="num ${pnlClass(t.pnl)}">${fmtMoney(t.pnl)}</td>
+                <td class="small">${reasonLabel(t.reason)}</td>
+              </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
         ${account.closedTrades.length > 10 ? '<p class="muted small">Hiển thị 10 lệnh gần nhất.</p>' : ''}`;
     }
   }
@@ -677,7 +681,7 @@ export function createReplaySession(container, config) {
     els.summary.classList.add('hidden');
     els.orderPanel.classList.remove('disabled');
     account.mark(bars[idx].c, spreadAt(idx));
-    revealEvents(true);
+    revealEvents(false);
     setPlayingUI();
     renderAll();
   }
@@ -722,7 +726,7 @@ export function createReplaySession(container, config) {
   });
 
   account.mark(bars[idx].c, spreadAt(idx));
-  revealEvents(true);
+  revealEvents(false);
   setPlayingUI();
   renderAll();
 

@@ -257,4 +257,7 @@
   .desk .btn,
   .desk-setup .btn,
   .side-btn { min-height: 40px; }
+  /* V3-02: bảng lệnh đang mở/đã đóng thu gọn padding, cuộn ngang trong .table-wrap ở 375px */
+  .mini-table .table th,
+  .mini-table .table td { padding: 4px 6px; }
 }

@@ -18,6 +18,7 @@ import {
   fmtR,
   fmtVnd,
   fmtSignedUsd,
+  holdingsSumText,
 } from '../../app/static/js/pages/track.js';
 
 function approx(actual, expected, eps = 1e-9, msg = '') {
@@ -221,4 +222,29 @@ test('Định dạng: lệnh không có SL hiển thị R là — (không phải
   const withSl = tradeResult({ side: 'sell', lots: 0.5, entry: 2700, exit: 2660, sl: 2720 });
   approx(withSl.r, 2, 1e-9);
   assert.equal(fmtR(withSl.r), '+2,00');
+});
+
+test('V3-01: dòng tổng có tỷ giá hợp lệ thì nối thêm phần (≈ ... VND)', () => {
+  const txt = holdingsSumText({ totalOz: 1.2062, pnlUsd: 100, pnlVnd: 2600000 });
+  assert.ok(txt.includes('Tổng: 1,21 oz'), `phải có tổng oz (thực tế: ${txt})`);
+  assert.ok(txt.includes('lượng'), `phải có tổng lượng (thực tế: ${txt})`);
+  assert.ok(txt.includes('+100,00 USD'), `phải có lãi/lỗ USD (thực tế: ${txt})`);
+  assert.ok(txt.includes('(≈ 2.600.000 VND)'), `phải nối phần quy VND khi có tỷ giá (thực tế: ${txt})`);
+});
+
+test('V3-01: dòng tổng thiếu tỷ giá thì KHÔNG hiện "(≈ 0 VND)"', () => {
+  const txt = holdingsSumText({ totalOz: 1.2062, pnlUsd: 100, pnlVnd: null });
+  assert.ok(txt.includes('+100,00 USD'), `vẫn phải hiện lãi/lỗ USD (thực tế: ${txt})`);
+  assert.ok(!txt.includes('VND)'), `không được nối phần (≈ ... VND) khi thiếu tỷ giá (thực tế: ${txt})`);
+  assert.ok(!txt.includes('0 VND'), `không được hiện 0 VND khi thiếu tỷ giá (thực tế: ${txt})`);
+});
+
+test('V3-01: dòng tổng chưa có giá thì chỉ hiện tổng oz/lượng, không hiện lãi/lỗ', () => {
+  const txt = holdingsSumText({ totalOz: 1.2062, pnlUsd: null, pnlVnd: null });
+  assert.ok(txt.includes('Tổng: 1,21 oz'));
+  assert.ok(txt.includes('lượng'));
+  assert.ok(!txt.includes('Lãi/lỗ'), `không được hiện phần lãi/lỗ khi chưa có giá (thực tế: ${txt})`);
+  assert.ok(!txt.includes('0 VND'));
+  const rong = holdingsSumText({ totalOz: 0, pnlUsd: null, pnlVnd: null });
+  assert.ok(rong.includes('Tổng: 0,00 oz'), `danh mục rỗng vẫn hiện dòng tổng 0 (thực tế: ${rong})`);
 });

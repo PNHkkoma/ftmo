@@ -180,6 +180,22 @@ export function fmtSignedUsd(v) {
   return `${n > 0 ? '+' : ''}${formatPrice(n)} USD`;
 }
 
+export function holdingsSumText({ totalOz, pnlUsd, pnlVnd }) {
+  const oz = Number(totalOz);
+  const safeOz = isFinite(oz) ? oz : 0;
+  const totalLuong = (safeOz * GRAMS_PER_OZ) / GRAMS_PER_LUONG;
+  let txt = `Tổng: ${fmt2(safeOz)} oz ≈ ${fmt2(totalLuong)} lượng`;
+  const usd = Number(pnlUsd);
+  if (pnlUsd !== null && pnlUsd !== undefined && isFinite(usd)) {
+    txt += ` · Lãi/lỗ: ${fmtSignedUsd(usd)}`;
+    const vnd = Number(pnlVnd);
+    if (pnlVnd !== null && pnlVnd !== undefined && isFinite(vnd)) {
+      txt += ` (≈ ${fmtVnd(vnd)})`;
+    }
+  }
+  return txt;
+}
+
 function fmtDate(iso) {
   const s = String(iso || '');
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -751,6 +767,7 @@ function renderHoldings() {
   let pnlUsdSum = 0;
   let pnlVndSum = 0;
   let hasPnl = false;
+  let hasPnlVnd = false;
   const rows = list
     .map((h) => {
       const unitLabel = UNITS[h.unit] ? UNITS[h.unit].label : h.unit;
@@ -762,7 +779,10 @@ function renderHoldings() {
       if (pnl) {
         hasPnl = true;
         pnlUsdSum += pnl.pnlUsd;
-        if (pnl.pnlVnd !== null) pnlVndSum += pnl.pnlVnd;
+        if (pnl.pnlVnd !== null) {
+          hasPnlVnd = true;
+          pnlVndSum += pnl.pnlVnd;
+        }
       }
       const title = h.name ? escapeHtml(h.name) : `Vàng (${escapeHtml(unitLabel)})`;
       const buyLine =
@@ -809,9 +829,11 @@ function renderHoldings() {
       </table>
     </div>`;
   if (sumEl) {
-    const totalLuong = (totalOz * GRAMS_PER_OZ) / GRAMS_PER_LUONG;
-    const pnlTxt = hasPnl && currentPrice !== null ? ` · Lãi/lỗ: ${fmtSignedUsd(pnlUsdSum)} (≈ ${fmtVnd(pnlVndSum)})` : '';
-    sumEl.textContent = `Tổng: ${fmt2(totalOz)} oz ≈ ${fmt2(totalLuong)} lượng${pnlTxt}`;
+    sumEl.textContent = holdingsSumText({
+      totalOz,
+      pnlUsd: hasPnl && currentPrice !== null ? pnlUsdSum : null,
+      pnlVnd: hasPnlVnd ? pnlVndSum : null,
+    });
   }
 }
 
