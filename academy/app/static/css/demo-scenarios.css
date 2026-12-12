@@ -86,6 +86,9 @@
   gap: 8px;
 }
 
+/* Cột phải chỉ 340px: 2 cột để "10.000,00 USD" hiện đủ, không bị cắt (V2-05). */
+.desk-account .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 .stat-cell {
   background: var(--bg);
   border: 1px solid var(--line);
@@ -98,9 +101,7 @@
   display: block;
   font-size: 14.5px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* ---- Panel đặt lệnh ---- */
@@ -157,6 +158,14 @@
 .js-submit.sell-active:hover { background: #8f3628; }
 
 .desk-price { margin: 10px 0 0; }
+
+.desk-note { margin: 10px 0 0; }
+
+/* ---- Hướng dẫn 'Bắt đầu thế nào?' (V2-08) ---- */
+
+.ds-guide h2 { margin-bottom: 8px; }
+.ds-guide ol { margin: 0; padding-left: 18px; }
+.ds-guide li { margin-bottom: 6px; }
 
 .disabled { opacity: 0.55; pointer-events: none; }
 
@@ -245,4 +254,7 @@
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .desk-controls .btn { flex: 1 1 auto; }
   .desk-ma { margin-left: 0; }
+  .desk .btn,
+  .desk-setup .btn,
+  .side-btn { min-height: 40px; }
 }

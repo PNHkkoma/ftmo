@@ -117,6 +117,92 @@ test('Không đủ margin thì từ chối mở lệnh', () => {
   assert.equal(acc.positions.length, 0);
 });
 
+test('V2-04: lệnh bị từ chối vì thiếu margin không tính lỗi kỷ luật', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  assert.throws(
+    () => acc.open({ side: 'buy', lots: 10, price: 2000, spread: 0.4 }),
+    /Không đủ margin/,
+    '10 lot không đặt SL, thiếu margin'
+  );
+  assert.throws(
+    () => acc.open({ side: 'buy', lots: 10, price: 2000, spread: 0.4, sl: 1990 }),
+    /Không đủ margin/,
+    '10 lot SL cách 10 USD (rủi ro 10.200 USD > 2%), thiếu margin'
+  );
+  assert.equal(acc.positions.length, 0);
+  const st = acc.stats;
+  assert.equal(st.trades, 0);
+  assert.equal(st.errors.noSl, 0, 'lệnh không mở được không được cộng lỗi không đặt SL');
+  assert.equal(st.errors.riskOver2, 0, 'lệnh không mở được không được cộng lỗi rủi ro vượt 2%');
+  assert.equal(st.errors.revenge, 0);
+});
+
+test('V2-04: lệnh bán bị từ chối vì thiếu margin cũng không cộng lỗi revenge/noSl', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 0.1, price: 2000, spread: 0, sl: 1990 });
+  acc.mark(1980, 0);
+  assert.ok(acc.floatingPnlTotal < 0, 'lệnh mua đang lỗ thả nổi');
+  assert.throws(() => acc.open({ side: 'sell', lots: 20, price: 1980, spread: 0.4 }), /Không đủ margin/);
+  const st = acc.stats;
+  assert.equal(st.errors.revenge, 0, 'lệnh không mở được không tính là nhồi lệnh ngược hướng');
+  assert.equal(st.errors.noSl, 0);
+  assert.equal(st.errors.riskOver2, 0);
+  assert.equal(acc.positions.length, 1);
+});
+
+test('V2-11: gap mở cửa xuống dưới SL thì lệnh mua khớp ở giá mở cửa (SL nhảy giá)', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990, tp: 2020 });
+  acc.onBar({ t: 1, o: 1975, h: 1998, l: 1965, c: 1985 });
+  assert.equal(acc.positions.length, 0);
+  const t = acc.closedTrades[0];
+  assert.equal(t.reason, 'sl_gap');
+  approx(t.closePrice, 1975, 1e-9, 'khớp ở giá mở cửa nến, không phải giá SL 1990');
+  approx(acc.balance, 7500);
+});
+
+test('V2-11: gap mở cửa lên trên SL thì lệnh bán khớp ở giá mở cửa (SL nhảy giá)', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'sell', lots: 1, price: 2000, spread: 0, sl: 2010, tp: 1980 });
+  acc.onBar({ t: 1, o: 2025, h: 2035, l: 2018, c: 2020 });
+  assert.equal(acc.positions.length, 0);
+  const t = acc.closedTrades[0];
+  assert.equal(t.reason, 'sl_gap');
+  approx(t.closePrice, 2025, 1e-9, 'khớp ở giá mở cửa nến, không phải giá SL 2010');
+  approx(acc.balance, 7500);
+});
+
+test('V2-11: SL nhảy giá vẫn cộng spread và trượt giá như đóng lệnh thường', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990 });
+  acc.onBar({ t: 1, o: 1980, h: 1985, l: 1970, c: 1982 }, { spread: 0.4, slippage: 0.2 });
+  const t = acc.closedTrades[0];
+  assert.equal(t.reason, 'sl_gap');
+  approx(t.closePrice, 1980 - 0.2 - 0.2, 1e-9, 'mua: open − spread/2 − trượt giá');
+});
+
+test('V2-11: không gap thì lệnh mua vẫn khớp đúng giá SL', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990 });
+  acc.onBar({ t: 1, o: 1999, h: 2005, l: 1985, c: 1992 });
+  assert.equal(acc.positions.length, 0);
+  const t = acc.closedTrades[0];
+  assert.equal(t.reason, 'sl');
+  approx(t.closePrice, 1990, 1e-9);
+  approx(acc.balance, 9000);
+});
+
+test('V2-11: không gap thì lệnh bán vẫn khớp đúng giá SL', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  acc.open({ side: 'sell', lots: 1, price: 2000, spread: 0, sl: 2010 });
+  acc.onBar({ t: 1, o: 2005, h: 2015, l: 1995, c: 2000 });
+  assert.equal(acc.positions.length, 0);
+  const t = acc.closedTrades[0];
+  assert.equal(t.reason, 'sl');
+  approx(t.closePrice, 2010, 1e-9);
+  approx(acc.balance, 9000);
+});
+
 test('Lỗi kỷ luật: không đặt SL', () => {
   const acc = new PaperAccount({ balance: 10000, leverage: 100 });
   acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });

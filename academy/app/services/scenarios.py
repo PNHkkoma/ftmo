@@ -69,7 +69,7 @@ SCENARIOS: list[dict] = [
                     "chứng.",
         "context": (
             "Vàng đã vượt đỉnh cũ và quay về kiểm tra lại vùng hỗ trợ vừa phá xong (vùng "
-             "2.470–2.480 USD). "
+             "2.530–2.540 USD). "
             "Nhiều nhà giao dịch đang chờ vùng này để mua với rủi ro thấp hơn. "
             "Chưa có tin lớn; dòng chảy chính vẫn nghiêng về phía mua."
         ),
@@ -85,9 +85,10 @@ SCENARIOS: list[dict] = [
         "spread": {"base": 0.35},
         "slippage": {"base": 0.05},
         "events": [
-            {"bar": 48, "text": "Giá chạm lại vùng hỗ trợ cũ — nhiều lệnh mua đang chờ ở đây."},
-            {"bar": 66, "text": "Xuất hiện nến tăng mạnh rời khỏi hỗ trợ, khối lượng nhích lên."},
-            {"bar": 90, "text": "Giá tiến về đỉnh cũ — vùng mua hôm nay đã thắng."},
+            {"bar": 67, "text": "Giá chạm lại vùng hỗ trợ cũ — nhiều lệnh mua đang chờ ở đây."},
+            {"bar": 68, "text": "Xuất hiện nến tăng mạnh rời khỏi hỗ trợ — phe mua quay lại."},
+            {"bar": 90, "text": "Giá vượt đỉnh cũ, lập đỉnh mới của phiên — vùng mua hôm nay "
+                     "đã thắng."},
         ],
         "debrief": [
             "Mua tại vùng hỗ trợ đã kiểm chứng cho tỷ lệ lời/lỗ tốt hơn nhiều so với mua giữa "
@@ -111,7 +112,7 @@ SCENARIOS: list[dict] = [
         "context": (
             "Fed tạm dừng, dữ liệu kinh tế thất thường nên thị trường đi ngang trong biên độ rất "
              "rộng "
-            "khoảng 2.560–2.660 USD. Cứ chạm đáy biên thì có lực mua, chạm đỉnh biên lại có lực "
+            "khoảng 2.530–2.680 USD. Cứ chạm đáy biên thì có lực mua, chạm đỉnh biên lại có lực "
              "bán. "
             "Không có tin lớn trong nhiều ngày tới."
         ),
@@ -125,8 +126,8 @@ SCENARIOS: list[dict] = [
         "spread": {"base": 0.4},
         "slippage": {"base": 0.05},
         "events": [
-            {"bar": 35, "text": "Giá chạm mép trên biên — xuất hiện lực bán chốt lời."},
-            {"bar": 62, "text": "Giá về mép dưới biên — lực mua quay lại."},
+            {"bar": 55, "text": "Giá về mép dưới biên — lực mua quay lại."},
+            {"bar": 82, "text": "Giá chạm mép trên biên — xuất hiện lực bán chốt lời."},
             {"bar": 88, "text": "Biên độ vẫn giữ nguyên sau hơn hai tuần đi ngang."},
         ],
         "debrief": [
@@ -153,7 +154,7 @@ SCENARIOS: list[dict] = [
                     "chiều.",
         "context": (
             "Chưa đầy một giờ nữa sẽ công bố báo cáo việc làm NFP của Mỹ. Giá đang đứng yên, "
-             "spread bắt đầu giãn, "
+             "spread sắp giãn mạnh, "
             "mọi người đang chia phe: phe đọc 'việc làm mạnh' bán vàng, phe đọc 'lương tăng chậm' "
              "mua vàng. "
             "Biến động sau tin thường gấp nhiều lần bình thường."
@@ -172,10 +173,10 @@ SCENARIOS: list[dict] = [
         "spread": {"base": 0.35, "spikes": [{"from": 40, "to": 47, "value": 4.5}]},
         "slippage": {"base": 0.05, "spikes": [{"from": 40, "to": 47, "value": 1.2}]},
         "events": [
-            {"bar": 36, "text": "Còn 15 phút tới NFP: spread bắt đầu giãn, thanh khoản cạn dần."},
+            {"bar": 36, "text": "Còn 15 phút tới NFP: spread sắp giãn mạnh, thanh khoản cạn dần."},
             {"bar": 40, "text": "NFP công bố: phe đọc 'lương tăng chậm' mua vàng ngay — giá bật "
                      "lên trong vài nến."},
-            {"bar": 45, "text": "Thị trường đọc lại chi tiết: việc làm vẫn mạnh — phe bán áp đảo, "
+            {"bar": 46, "text": "Thị trường đọc lại chi tiết: việc làm vẫn mạnh — phe bán áp đảo, "
                      "giá lật đầu lao xuống."},
             {"bar": 70, "text": "Giá đã ổn định theo hướng giảm sau cú giật: xu hướng mới rõ dần."},
         ],
@@ -224,7 +225,7 @@ SCENARIOS: list[dict] = [
         "events": [
             {"bar": 44, "text": "Giá vượt đỉnh cũ — hàng loạt lệnh mua phá vỡ nhảy vào."},
             {"bar": 50, "text": "Nến đảo chiều khối lượng lớn trên đỉnh: cú phá vỡ đang sụp."},
-            {"bar": 60, "text": "Giá rơi trở lại trong vùng tích lũy — bẫy phá vỡ đã xác nhận."},
+            {"bar": 60, "text": "Giá rơi sâu dưới vùng tích lũy ban đầu — bẫy phá vỡ đã xác nhận."},
         ],
         "debrief": [
             "Phá vỡ không có khối lượng xác nhận rất dễ thành bẫy: giá nhích qua đỉnh nhưng "
@@ -272,7 +273,8 @@ SCENARIOS: list[dict] = [
             {"bar": 30, "text": "Fed tăng lãi suất 50 điểm cơ bản, hơn mọi dự báo. USD bật mạnh."},
             {"bar": 40, "text": "Lợi suất trái phiếu và lãi suất thực tăng tiếp — vàng tiếp tục bị "
                      "bán."},
-            {"bar": 75, "text": "Đợt mua rẻ đầu tiên xuất hiện nhưng xu hướng chính vẫn là giảm."},
+            {"bar": 75, "text": "Nhịp giảm chậm dần quanh vùng 2.450 — xu hướng chính vẫn là "
+                     "giảm."},
         ],
         "debrief": [
             "Lãi suất thực tăng là phe đối thủ lớn nhất của vàng: phản ứng giá sẽ theo vĩ mô, "
@@ -295,14 +297,15 @@ SCENARIOS: list[dict] = [
         "base": 2550.0,
         "reveal_from": 30,
         "start_balance": 10000.0,
-        "summary": "Biên độ hẹp, râu nến hai đầu dài — SL đặt sát liên tục bị quét trước khi giá "
+        "summary": "Giá qua lại trong vùng nhiễu, râu nến hai đầu dài — SL đặt sát liên tục bị "
+                    "quét trước khi giá "
                     "đi đúng hướng.",
         "context": (
             "Thị trường chờ kết quả phiên họp ngân hàng trung ương sau hai ngày nữa. Thanh khoản "
              "mỏng, "
-            "robot quét giá qua lại: mỗi nhịp râu 3–5 USD đủ cắn những lệnh SL đặt sát. Biên độ "
-             "tổng chỉ "
-            "khoảng 20 USD nhưng bên trong là mê cung râu nến."
+            "robot quét giá qua lại: mỗi nhịp râu dài hàng chục USD đủ cắn những lệnh SL đặt "
+             "sát. Biên độ "
+            "tổng khoảng 100 USD nhưng bên trong là mê cung râu nến."
         ),
         "objective": (
             "Sống sót qua vùng nhiễu: tính kích thước lệnh theo ATR, đặt SL ngoài vùng râu, "
@@ -317,7 +320,8 @@ SCENARIOS: list[dict] = [
         "events": [
             {
                 "bar": 50,
-                "text": "Biên độ hẹp bất thường: ATR giảm sâu, thị trường đang nén chờ tin.",
+                "text": "Râu nến hai đầu dài: vùng nhiễu quét SL cả phe mua lẫn phe bán — chờ "
+                 "tin mới có hướng.",
             },
             {"bar": 92, "text": "Vẫn đi ngang: đã nhiều nến râu dài quét cả hai phía."},
             {"bar": 125, "text": "Họp ngân hàng trung ương còn ít giờ nữa — nhiễu còn kéo dài."},
@@ -362,7 +366,7 @@ SCENARIOS: list[dict] = [
         "slippage": {"base": 0.08, "spikes": [{"from": 34, "to": 44, "value": 1.0}]},
         "events": [
             {"bar": 34, "text": "Cú bán tháo tăng tốc: cầu không còn, chỉ có cung."},
-            {"bar": 41, "text": "Loạt lệnh margin bị bung — đáy thấp nhất của đợt rơi."},
+            {"bar": 40, "text": "Loạt lệnh margin bị bung — đáy thấp nhất của đợt rơi."},
             {"bar": 45, "text": "Dòng tiền mua sâu bật lên: đảo chiều chữ V đang hình thành."},
             {"bar": 70, "text": "Giá đã lấy lại gần hết vùng giá trước khi rơi — V hoàn chỉnh."},
         ],
@@ -386,13 +390,14 @@ SCENARIOS: list[dict] = [
         "base": 2450.0,
         "reveal_from": 20,
         "start_balance": 10000.0,
-        "summary": "Xung đột vũ trang bùng phát: vàng tăng vọt có gap, spread và trượt giá biến "
-                    "động thất thường.",
+        "summary": "Xung đột vũ trang bùng phát: vàng bật vọt theo chiều dọc, spread và trượt giá "
+                    "biến động thất thường.",
         "context": (
             "Đêm khuya, tin khẩn: xung đột vũ trang bùng phát tại Trung Đông, các nước lớn có "
              "nguy cơ bị cuốn vào. "
-            "Nhà đầu tư đổ xô mua vàng trú ẩn. Giá bật có gap, spread giãn mạnh và trượt giá lớn "
-             "vì mọi người "
+            "Nhà đầu tư đổ xô mua vàng trú ẩn. Giá bật vọt theo chiều dọc, spread giãn mạnh và "
+             "trượt giá lớn "
+            "vì mọi người "
             "đều mua, không ai bán."
         ),
         "objective": (
@@ -525,9 +530,10 @@ SCENARIOS: list[dict] = [
             {"bar": 27, "text": "Thứ Sáu khép phiên: thị trường đóng cửa cuối tuần — lệnh của bạn "
                      "giữ lại hay đóng?"},
             {"bar": 28, "text": "Thứ Hai mở cửa: gap +2.2% sau tin ngân hàng trung ương. SL của "
-                     "lệnh bán bị nhảy qua."},
+                     "lệnh bán bị nhảy qua — khớp ở giá mở cửa 2.764,91 USD chứ không phải "
+                     "giá SL."},
             {"bar": 50, "text": "Giá đi tiếp theo hướng gap — người giữ lệnh nghịch chiều chịu "
-                     "thiệt hại gấp rưỡi dự tính."},
+                     "lỗ vượt xa mức SL đã đặt."},
         ],
         "debrief": [
             "Gap không cho bạn cơ hội cắt lỗ: lệnh bị khớp ở giá đầu tiên có thanh khoản, thường "
@@ -536,8 +542,8 @@ SCENARIOS: list[dict] = [
              "hết là lựa chọn kỷ luật.",
             "Lệnh mua trước gap lãi to, nhưng đừng quên: cơ chế gap hai chiều — ngày khác có thể "
              "gap ngược lại bạn.",
-            "Trong mô phỏng này SL được khớp đúng giá SL; thực tế gap khiến lệnh khớp ở giá mở "
-             "cửa — tệ hơn nhiều.",
+            "Trong mô phỏng này, SL của lệnh bán bị gap nhảy qua và khớp ở giá mở cửa — lỗ vượt "
+             "xa mức SL đã đặt; thực tế cũng đúng như vậy.",
         ],
     },
     {
@@ -573,10 +579,10 @@ SCENARIOS: list[dict] = [
         "events": [
             {
                 "bar": 34,
-                "text": "2 phút tới CPI: nhà tạo lập bắt đầu rút báo giá, spread giãn dần.",
+                "text": "2 phút tới CPI: nhà tạo lập bắt đầu rút báo giá, spread sắp giãn mạnh.",
             },
             {"bar": 36, "text": "CPI công bố: spread nhảy lên 6 USD/oz — gấp 20 lần bình thường."},
-            {"bar": 44, "text": "Nến tin đóng, spread co về gần mức thường — thị trường bình ổn "
+            {"bar": 45, "text": "Nến tin đóng, spread co về gần mức thường — thị trường bình ổn "
                      "lại."},
         ],
         "debrief": [
@@ -623,7 +629,7 @@ SCENARIOS: list[dict] = [
             {"bar": 36, "text": "Thanh khoản cạn bất thường: sàn cảnh báo lệnh thị trường có thể "
                      "trượt lớn."},
             {"bar": 40, "text": "Các lệnh thị trường đang bị trượt tới 4 USD so với giá hiển thị."},
-            {"bar": 48, "text": "Thanh khoản phục hồi, trượt giá co về mức bình thường."},
+            {"bar": 49, "text": "Thanh khoản phục hồi, trượt giá co về mức bình thường."},
         ],
         "debrief": [
             "Trượt giá xảy ra cả khi MỞ lệnh lẫn khi ĐÓNG lệnh — thiệt hại cộng dồn hai đầu.",
@@ -669,7 +675,8 @@ SCENARIOS: list[dict] = [
         "events": [
             {"bar": 50, "text": "Biên độ co siết cực chặt: ATR ở đáy nhiều năm, thị trường đang "
                      "nén."},
-            {"bar": 72, "text": "Nỗ lực phá giá lần đầu bị đẩy lại — áp lực đang tích tụ."},
+            {"bar": 72, "text": "Nến xanh nhỏ nhích lên sát mép trên vùng nén — nỗ lực phá vỡ "
+                     "đầu tiên chưa thành."},
             {"bar": 74, "text": "Bùng nổ: nến dọc gấp chục lần bình thường phá khỏi vùng nén ép."},
         ],
         "debrief": [
@@ -694,10 +701,10 @@ SCENARIOS: list[dict] = [
         "summary": "ATR gấp 5 lần bình thường, giá nhảy hai chiều liên tục — cả phe mua lẫn phe "
                     "bán đều bị xử.",
         "context": (
-            "Mất niềm tin vào mọi số liệu: tin tốt cũng bán, tin xấu cũng bán, tin trung lập vẫn "
-             "bán. Thị trường "
-            "chìm vào trạng thái hỗn loạn hiếm gặp: mỗi nến M15 dao động 15–30 USD, chiều đi liên "
-             "tục lật. "
+            "Mất niềm tin vào mọi số liệu: tin tốt bật lên rồi đổ, tin xấu lao xuống rồi bật "
+             "ngược — không chiều nào giữ được quá vài nến. Thị trường "
+            "chìm vào trạng thái hỗn loạn hiếm gặp: mỗi nến M15 dao động hàng chục USD, có nến "
+             "rộng hơn 150 USD, chiều đi liên tục lật. "
             "Margin call xuất hiện dày đặc ở các tài khoản dùng đòn bẩy."
         ),
         "objective": (

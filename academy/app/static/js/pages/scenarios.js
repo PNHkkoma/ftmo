@@ -97,6 +97,15 @@ function renderList(root) {
             và phần rút kinh nghiệm sau khi kết thúc.</p>
             <p><span class="badge gold">Dữ liệu mô phỏng — mang tính giáo dục, không phải khuyến nghị đầu tư</span></p>
           </div>
+          <section class="panel ds-guide">
+            <h2>Bắt đầu thế nào?</h2>
+            <ol>
+              <li>Chọn một tình huống theo mức độ, từ <strong>Dễ</strong> tới <strong>Siêu kỳ lạ</strong> (flash crash, gap cuối tuần, spread giãn x20…).</li>
+              <li>Đọc <strong>Bối cảnh</strong> và <strong>Mục tiêu luyện tập</strong> của tình huống trước khi giao dịch.</li>
+              <li>Giao dịch trên bàn phát lại như Demo: <strong>Tới 1 nến</strong> / <strong>Tự chạy</strong>, đặt lệnh Mua/Bán kèm SL, TP.</li>
+              <li>Kết thúc phiên để xem tổng kết và phần <strong>Rút kinh nghiệm</strong>; dữ liệu sinh theo seed nên chạy lại ra cùng diễn biến.</li>
+            </ol>
+          </section>
           ${groups
             .map((g) => {
               const meta = LEVEL_META[g.level];
@@ -222,6 +231,15 @@ function renderDetail(root, scenarioId) {
           <section class="panel">
             <h2>Mục tiêu luyện tập</h2>
             <p>${escapeHtml(data.objective)}</p>
+          </section>
+          <section class="panel ds-guide">
+            <h2>Bắt đầu thế nào?</h2>
+            <ol>
+              <li>Đọc lại <strong>Bối cảnh</strong> và <strong>Mục tiêu luyện tập</strong> ở trên.</li>
+              <li>Dùng <strong>Tới 1 nến</strong> / <strong>Tự chạy</strong> để phát lại diễn biến; sự kiện thị trường sẽ hiện đúng nến tương ứng.</li>
+              <li>Đặt lệnh Mua/Bán với khối lượng, SL, TP ở panel <strong>Đặt lệnh</strong>; theo dõi Tài khoản ảo bên cạnh.</li>
+              <li>Kết thúc phiên để xem tổng kết và phần <strong>Rút kinh nghiệm</strong>.</li>
+            </ol>
           </section>
           <p class="muted small">Dữ liệu mô phỏng tất định theo seed của tình huống — phát lại bao nhiêu lần
           cũng ra cùng diễn biến. Spread và trượt giá theo hồ sơ riêng của từng nến.</p>

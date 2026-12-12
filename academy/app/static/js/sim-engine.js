@@ -97,6 +97,13 @@ export class PaperAccount {
     const half = spreadNum / 2;
     const fill = side === 'buy' ? priceNum + half + slippageNum : priceNum - half - slippageNum;
 
+    const margin = (fill * OZ_PER_LOT * lotsNum) / this.leverage;
+    if (margin > this.freeMargin + 1e-9) {
+      throw new Error(
+        `Không đủ margin: cần ${margin.toFixed(2)} USD, chỉ còn ${this.freeMargin.toFixed(2)} USD khả dụng.`
+      );
+    }
+
     if (sl === null || sl === undefined || !isFinite(Number(sl)) || Number(sl) <= 0) {
       this._errors.noSl += 1;
     } else {
@@ -116,13 +123,6 @@ export class PaperAccount {
     this._lastPrice = priceNum;
     this._lastSpread = spreadNum;
     if (time !== null && time !== undefined) this._lastTime = time;
-
-    const margin = (fill * OZ_PER_LOT * lotsNum) / this.leverage;
-    if (margin > this.freeMargin + 1e-9) {
-      throw new Error(
-        `Không đủ margin: cần ${margin.toFixed(2)} USD, chỉ còn ${this.freeMargin.toFixed(2)} USD khả dụng.`
-      );
-    }
 
     const pos = {
       id: this._nextId++,
@@ -170,19 +170,27 @@ export class PaperAccount {
     }
     const high = Number(bar.h);
     const low = Number(bar.l);
+    const open = Number(bar.o);
+    const gapOpen = isFinite(open) && open > 0 ? open : null;
+    const gapSlip = Math.max(0, Number(slippage) || 0);
     this._lastPrice = Number(bar.c);
     this._lastSpread = Math.max(0, Number(spread) || 0);
+    const gapHalf = this._lastSpread / 2;
     if (bar.t !== null && bar.t !== undefined) this._lastTime = bar.t;
 
     for (const pos of this._positions.slice()) {
       if (pos.side === 'buy') {
-        if (pos.sl !== null && isFinite(low) && low <= pos.sl) {
+        if (pos.sl !== null && gapOpen !== null && gapOpen < pos.sl) {
+          this._settle(pos, gapOpen - gapHalf - gapSlip, { time: bar.t, reason: 'sl_gap' });
+        } else if (pos.sl !== null && isFinite(low) && low <= pos.sl) {
           this._settle(pos, pos.sl, { time: bar.t, reason: 'sl' });
         } else if (pos.tp !== null && isFinite(high) && high >= pos.tp) {
           this._settle(pos, pos.tp, { time: bar.t, reason: 'tp' });
         }
       } else {
-        if (pos.sl !== null && isFinite(high) && high >= pos.sl) {
+        if (pos.sl !== null && gapOpen !== null && gapOpen > pos.sl) {
+          this._settle(pos, gapOpen + gapHalf + gapSlip, { time: bar.t, reason: 'sl_gap' });
+        } else if (pos.sl !== null && isFinite(high) && high >= pos.sl) {
           this._settle(pos, pos.sl, { time: bar.t, reason: 'sl' });
         } else if (pos.tp !== null && isFinite(low) && low <= pos.tp) {
           this._settle(pos, pos.tp, { time: bar.t, reason: 'tp' });

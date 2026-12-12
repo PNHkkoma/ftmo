@@ -143,28 +143,38 @@ function escapeHtml(s) {
 
 const fmt1 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmt2Fmt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function fmt2(v) {
+
+function isBlank(v) {
+  return v === null || v === undefined || v === '';
+}
+
+export function fmt2(v) {
+  if (isBlank(v)) return '—';
   const n = Number(v);
   return isFinite(n) ? fmt2Fmt.format(n) : '—';
 }
 
-function fmtPct(v) {
+export function fmtPct(v) {
+  if (isBlank(v)) return '—';
   const n = Number(v);
   return isFinite(n) ? `${fmt1.format(n)}%` : '—';
 }
 
-function fmtR(v) {
+export function fmtR(v) {
+  if (isBlank(v)) return '—';
   const n = Number(v);
   if (!isFinite(n)) return '—';
   return `${n >= 0 ? '+' : ''}${fmt2(n)}`;
 }
 
-function fmtVnd(v) {
+export function fmtVnd(v) {
+  if (isBlank(v)) return '—';
   const n = Number(v);
   return isFinite(n) ? `${formatInt(n)} VND` : '—';
 }
 
-function fmtSignedUsd(v) {
+export function fmtSignedUsd(v) {
+  if (isBlank(v)) return '—';
   const n = Number(v);
   if (!isFinite(n)) return '—';
   return `${n > 0 ? '+' : ''}${formatPrice(n)} USD`;
@@ -234,6 +244,15 @@ export async function render(root) {
     <div class="stack track-page">
       <div id="alert-zone" class="alert-zone" aria-live="polite"></div>
       <h1 class="page-title">Theo dõi</h1>
+      <section class="panel track-guide" aria-labelledby="track-guide-title">
+        <h2 id="track-guide-title">Bắt đầu thế nào?</h2>
+        <ol>
+          <li><strong>Xem giá vàng</strong> — khung "Giá vàng thế giới" lấy giá XAU/USD thật từ máy chủ; nhập tỷ giá VND/USD của bạn để quy đổi ra VND/lượng.</li>
+          <li><strong>Ghi danh mục</strong> — thêm vàng bạn đang giữ (lượng, chỉ, oz hay gram) để thấy lãi/lỗ theo giá hiện tại.</li>
+          <li><strong>Ghi nhật ký lệnh</strong> — mỗi lệnh sẽ ra thống kê: <strong>R</strong> là lãi/lỗ chia rủi ro lúc vào lệnh (R = 2 nghĩa là lãi gấp đôi số tiền chấp nhận mất); <strong>kỳ vọng</strong> là lãi/lỗ trung bình mỗi lệnh, dương là cách chơi có lãi về lâu dài; <strong>drawdown</strong> là mức giảm sâu nhất từ đỉnh tài khoản, cho biết cú chữa lỗ khó nhất bạn đã gánh.</li>
+          <li><strong>Đặt cảnh báo giá</strong> — chọn mức trên/dưới, trang sẽ nhắc ngay khi giá chạm.</li>
+        </ol>
+      </section>
       <div class="track-grid">
         <section class="panel" aria-labelledby="h-price">
           <div class="section-head">
@@ -413,8 +432,14 @@ export async function render(root) {
   const fxInput = document.getElementById('fx-input');
   fxInput.value = currentFx() ?? '';
   fxInput.addEventListener('input', () => {
-    const v = Number(fxInput.value);
-    if (isFinite(v) && v > 0) save('fx', v);
+    const raw = fxInput.value.trim();
+    const v = Number(raw);
+    if (raw === '' || !isFinite(v) || v <= 0) {
+      // Ô bị xóa trắng hoặc tỷ giá không hợp lệ: bỏ giá trị đã lưu thay vì ngầm dùng số cũ.
+      save('fx', null);
+    } else {
+      save('fx', v);
+    }
     updateFxDependent();
   });
 
@@ -680,8 +705,9 @@ function startEditHolding(id) {
   document.getElementById('h-unit').value = h.unit;
   document.getElementById('h-qty').value = h.qty;
   document.getElementById('h-buy-unit').value = h.buyUnit;
-  document.getElementById('h-buy-price').value = h.buyPrice;
   document.getElementById('h-fx').value = h.fx ?? '';
+  document.getElementById('h-buy-unit').dispatchEvent(new Event('change'));
+  document.getElementById('h-buy-price').value = h.buyPrice;
   document.getElementById('holdings-form-title').textContent = 'Sửa mục trong danh mục';
   const submit = document.getElementById('h-submit');
   submit.textContent = 'Cập nhật';
@@ -695,6 +721,9 @@ function resetHoldingForm() {
   document.getElementById('h-name').value = '';
   document.getElementById('h-qty').value = '';
   document.getElementById('h-buy-price').value = '';
+  document.getElementById('h-fx').value = '';
+  document.getElementById('h-buy-unit').value = 'vnd_luong';
+  document.getElementById('h-buy-unit').dispatchEvent(new Event('change'));
   document.getElementById('holdings-form-title').textContent = 'Thêm vàng vào danh mục';
   const submit = document.getElementById('h-submit');
   submit.textContent = 'Thêm vào danh mục';

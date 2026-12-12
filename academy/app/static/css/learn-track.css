@@ -256,6 +256,13 @@
 
 .field[hidden] { display: none; }
 
+.track-guide h2 { margin-bottom: 8px; }
+.track-guide ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.track-guide li { margin-bottom: 6px; }
+
 .track-grid {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -465,6 +472,8 @@
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quiz-score { font-size: 32px; }
   .journal-note { max-width: 140px; }
+  /* Nút thao tác (Sửa/Xóa/Kích hoạt lại) đủ cao để chạm trên mobile. */
+  .row-actions .btn { min-height: 40px; }
 }
 
 @media (min-width: 1440px) {

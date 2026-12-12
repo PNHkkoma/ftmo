@@ -157,3 +157,78 @@ def test_each_scenario_served(client, scenario_id):
     data = response.json()
     assert data["id"] == scenario_id
     assert len(data["bars"]) >= 70
+
+
+UP_HINTS = ("bật lên", "bật vọt", "tăng mạnh", "bùng nổ", "hồi phục", "lực mua", "lập đỉnh mới")
+DOWN_HINTS = ("lao xuống", "rơi sâu", "tuột", "bán tháo", "sụp", "tiếp tục bị bán", "lực bán")
+
+
+def test_events_claiming_cost_normalization_match_profiles(client):
+    for item in client.get("/api/scenarios").json():
+        data = client.get(f"/api/scenarios/{item['id']}").json()
+        for event in data["events"]:
+            text = event["text"].lower()
+            if "co về" not in text:
+                continue
+            bar = event["bar"]
+            if "spread" in text:
+                assert data["spread"][bar] == min(data["spread"]), (item["id"], bar)
+            if "trượt" in text:
+                assert data["slippage"][bar] == min(data["slippage"]), (item["id"], bar)
+
+
+def test_events_with_direction_match_candle(client):
+    for item in client.get("/api/scenarios").json():
+        data = client.get(f"/api/scenarios/{item['id']}").json()
+        for event in data["events"]:
+            text = event["text"].lower()
+            up = any(hint in text for hint in UP_HINTS)
+            down = any(hint in text for hint in DOWN_HINTS)
+            assert not (up and down), (item["id"], event["bar"], event["text"])
+            candle = data["bars"][event["bar"]]
+            if up:
+                assert candle["c"] > candle["o"], (item["id"], event["bar"], event["text"])
+            if down:
+                assert candle["c"] < candle["o"], (item["id"], event["bar"], event["text"])
+
+
+def test_gap_scenario_event_matches_open_price(client):
+    data = client.get("/api/scenarios/gap-cuoi-tuan").json()
+    bars = data["bars"]
+    assert bars[28]["o"] / bars[27]["c"] - 1 >= 0.02
+    open_vi = f"{bars[28]['o']:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+    gap_event = next(e for e in data["events"] if "Thứ Hai mở cửa" in e["text"])
+    assert open_vi in gap_event["text"]
+
+
+def test_keo_ve_ho_tro_support_zone_matches_pullback(client):
+    data = client.get("/api/scenarios/keo-ve-ho-tro").json()
+    assert "2.530–2.540" in data["context"]
+    trough = min(b["l"] for b in data["bars"][42:76])
+    assert 2530.0 <= trough <= 2540.0
+    touch = next(e for e in data["events"] if "chạm lại vùng hỗ trợ" in e["text"])
+    assert 2530.0 <= data["bars"][touch["bar"]]["l"] <= 2545.0
+
+
+def test_bien_dong_hai_chieu_is_two_sided(client):
+    data = client.get("/api/scenarios/bien-dong-hai-chieu-dien-loan").json()
+    bars = data["bars"]
+    ups = sum(1 for b in bars if b["c"] > b["o"])
+    downs = sum(1 for b in bars if b["c"] < b["o"])
+    assert ups >= 30 and downs >= 30
+    assert bars[-1]["c"] > bars[0]["o"]
+
+
+def test_no_wrong_devaluation_term_anywhere(client):
+    for item in client.get("/api/scenarios").json():
+        data = client.get(f"/api/scenarios/{item['id']}").json()
+        blob = " ".join(
+            [
+                data["title"],
+                data["context"],
+                data["objective"],
+                *data["debrief"],
+                *(event["text"] for event in data["events"]),
+            ]
+        )
+        assert "phá giá" not in blob, item["id"]

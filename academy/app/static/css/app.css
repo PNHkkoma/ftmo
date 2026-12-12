@@ -25,6 +25,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -110,7 +112,9 @@ ul, ol { margin: 0 0 10px; padding-left: 22px; }
   display: none;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   width: 40px;
+  min-width: 40px;
   height: 40px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -456,13 +460,25 @@ input:focus, select:focus, textarea:focus {
 
 @media (max-width: 480px) {
   .chart-wrap { height: 240px; }
+  /* Mobile hẹp (375px): co topbar để nút menu giữ 40px và chữ "Gold Academy" nằm một dòng. */
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+  .brand {
+    flex: 0 0 auto;
+    gap: 8px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .brand-mark { width: 26px; height: 26px; font-size: 11px; }
   .topbar-price {
-    padding: 4px 12px;
+    padding: 4px 10px;
     gap: 2px 6px;
     min-height: 40px;
     flex-wrap: wrap;
     align-content: center;
   }
+  .price-symbol { font-size: 10px; }
+  .price-value { font-size: 13px; }
+  .price-unit { display: none; }
   .price-meta {
     flex: 1 1 100%;
     min-width: 0;

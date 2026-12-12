@@ -9,3 +9,7 @@ Chủ dự án quyết: DỪNG bot cũ khi deploy Gold Academy. MT5/VNC vẫn m�
 
 ## 12/12/2026 - Thanh tra ứng dụng vòng 1 (Gemini)
 Opus NHẬN toàn bộ 15 lỗi (5 S1, 7 S2, 3 S3). A02: khung nhỏ hơn khung đang chọn phải dùng dữ liệu thật của khung đó hoặc ghi 'không có dữ liệu', không sao chép nến. Bài học: test tự động không thay được việc mở từng trang trong trình duyệt.
+
+## 12/12/2026 - Thanh tra ứng dụng vòng 2 (Gemini, Chrome thật)
+Không còn S1. Opus NHẬN toàn bộ 8 S2 và 3 S3.
+- Khớp lệnh khi có gap (đổi quy ước trong PLAN): nến mở cửa đã vượt qua SL thì SL khớp ở GIÁ MỞ CỬA (xấu hơn SL), cộng spread/trượt giá như thường. TP vẫn khớp đúng giá TP (thận trọng). Nâng ý này của V2-11 thành S2 vì ảnh hưởng hiểu biết về rủi ro.

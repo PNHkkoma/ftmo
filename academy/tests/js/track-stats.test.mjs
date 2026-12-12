@@ -13,6 +13,11 @@ import {
   holdingPnl,
   tradeResult,
   journalStats,
+  fmt2,
+  fmtPct,
+  fmtR,
+  fmtVnd,
+  fmtSignedUsd,
 } from '../../app/static/js/pages/track.js';
 
 function approx(actual, expected, eps = 1e-9, msg = '') {
@@ -184,4 +189,36 @@ test('journalStats: lệnh hòa vốn không tính là thắng', () => {
   assert.equal(st.breakeven, 1);
   approx(st.winRate, 50, 1e-9);
   approx(st.avgR, 0, 1e-9, 'chỉ lệnh có SL được tính R; lệnh hòa vốn có R = 0');
+});
+
+test('Định dạng: giá trị null/undefined/rỗng hiển thị dấu gạch ngang thay vì số 0', () => {
+  for (const rong of [null, undefined, '']) {
+    assert.equal(fmt2(rong), '—', `fmt2(${String(rong)})`);
+    assert.equal(fmtPct(rong), '—', `fmtPct(${String(rong)})`);
+    assert.equal(fmtR(rong), '—', `fmtR(${String(rong)})`);
+    assert.equal(fmtVnd(rong), '—', `fmtVnd(${String(rong)})`);
+    assert.equal(fmtSignedUsd(rong), '—', `fmtSignedUsd(${String(rong)})`);
+  }
+  assert.equal(fmt2('abc'), '—', 'chuỗi không phải số cũng trả —');
+});
+
+test('Định dạng: giá trị hợp lệ vẫn hiển thị đúng (vi-VN)', () => {
+  assert.equal(fmt2(1.5), '1,50');
+  assert.equal(fmtPct(66.666), '66,7%');
+  assert.equal(fmtR(0), '+0,00', 'R đúng bằng 0 (có SL, hòa vốn) vẫn là +0,00');
+  assert.equal(fmtR(2), '+2,00');
+  assert.equal(fmtR(-1.5), '-1,50');
+  assert.equal(fmtVnd(112500000), '112.500.000 VND');
+  assert.equal(fmtSignedUsd(1000), '+1.000,00 USD');
+  assert.equal(fmtSignedUsd(-500), '-500,00 USD');
+  assert.equal(fmtSignedUsd(0), '0,00 USD');
+});
+
+test('Định dạng: lệnh không có SL hiển thị R là — (không phải +0,00)', () => {
+  const noSl = tradeResult({ side: 'sell', lots: 0.5, entry: 2700, exit: 2680, sl: null });
+  assert.equal(noSl.r, null);
+  assert.equal(fmtR(noSl.r), '—');
+  const withSl = tradeResult({ side: 'sell', lots: 0.5, entry: 2700, exit: 2660, sl: 2720 });
+  approx(withSl.r, 2, 1e-9);
+  assert.equal(fmtR(withSl.r), '+2,00');
 });

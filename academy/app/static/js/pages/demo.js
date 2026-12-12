@@ -57,6 +57,7 @@ export const SPEED_OPTIONS = [
 
 const REASON_LABELS = {
   sl: 'Chạm SL',
+  sl_gap: 'SL (nhảy giá)',
   tp: 'Chạm TP',
   manual: 'Đóng tay',
   stop_out: 'Stop out',
@@ -152,11 +153,18 @@ export function createReplaySession(container, config) {
           <div class="stat-grid">
             <div class="stat-cell"><span>Số dư</span><b class="js-balance">—</b></div>
             <div class="stat-cell"><span>Equity</span><b class="js-equity">—</b></div>
-            <div class="stat-cell"><span>L/L thả nổi</span><b class="js-floating">—</b></div>
+            <div class="stat-cell"><span>Lãi/lỗ thả nổi</span><b class="js-floating">—</b></div>
             <div class="stat-cell"><span>Margin dùng</span><b class="js-margin">—</b></div>
             <div class="stat-cell"><span>Margin khả dụng</span><b class="js-free">—</b></div>
             <div class="stat-cell"><span>Margin level</span><b class="js-level">—</b></div>
           </div>
+          <p class="muted small desk-note">
+            <strong>Equity</strong> = Số dư + lãi/lỗ thả nổi của các lệnh đang mở.
+            <strong>Margin dùng</strong> = tiền bị chặn cho lệnh đang mở (giá × 100 oz × lot ÷ đòn bẩy 1:100).
+            <strong>Margin khả dụng</strong> = phần Equity còn lại để mở lệnh mới.
+            <strong>Margin level</strong> = Equity ÷ Margin dùng × 100% — tụt dưới <strong>50%</strong>
+            hệ thống sẽ tự đóng lệnh lỗ nhất (stop out).
+          </p>
         </section>
         <section class="panel desk-order js-order-panel">
           <h2>Đặt lệnh</h2>
@@ -179,11 +187,11 @@ export function createReplaySession(container, config) {
             </div>
             <div class="field">
               <label for="ord-sl">Cắt lỗ (SL)</label>
-              <input id="ord-sl" class="js-sl" type="number" step="0.01" placeholder="Tuỳ chọn">
+              <input id="ord-sl" class="js-sl" type="number" step="0.01" placeholder="Tùy chọn">
             </div>
             <div class="field">
               <label for="ord-tp">Chốt lời (TP)</label>
-              <input id="ord-tp" class="js-tp" type="number" step="0.01" placeholder="Tuỳ chọn">
+              <input id="ord-tp" class="js-tp" type="number" step="0.01" placeholder="Tùy chọn">
             </div>
           </div>
           <div class="order-actions">
@@ -321,7 +329,7 @@ export function createReplaySession(container, config) {
     } else {
       els.positions.innerHTML = `
         <table class="table">
-          <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Giá mở</th><th class="num">L/L</th><th></th></tr></thead>
+          <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Giá mở</th><th class="num">Lãi/lỗ</th><th></th></tr></thead>
           <tbody>
             ${positions
               .map(
@@ -345,7 +353,7 @@ export function createReplaySession(container, config) {
     } else {
       els.closed.innerHTML = `
         <table class="table">
-          <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num">L/L</th><th>Lý do</th></tr></thead>
+          <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num">Lãi/lỗ</th><th>Lý do</th></tr></thead>
           <tbody>
             ${closed
               .map(
@@ -370,7 +378,9 @@ export function createReplaySession(container, config) {
   function renderOrderPanel() {
     const bar = currentBar();
     if (!bar) return;
-    els.price.textContent = `Giá hiện tại (close): ${fmtPrice(bar.c)} USD · spread ${fmtPrice(spreadAt(idx))} USD`;
+    els.price.textContent =
+      `Giá hiện tại (close): ${fmtPrice(bar.c)} USD · spread ${fmtPrice(spreadAt(idx))} USD` +
+      (slippageAt(idx) > 0 ? ` · trượt giá ${fmtPrice(slippageAt(idx))} USD` : '');
     els.submit.textContent = `Đặt lệnh ${tradeSideLabel(side)}`;
     els.submit.classList.toggle('sell-active', side === 'sell');
     const fill = expectedFill(side, bar.c, spreadAt(idx), slippageAt(idx));
@@ -783,6 +793,16 @@ export async function render(root) {
         <p><span class="badge gold js-data-badge">${SIM_BADGE_TEXT}</span></p>
       </div>
 
+      <section class="panel ds-guide">
+        <h2>Bắt đầu thế nào?</h2>
+        <ol>
+          <li>Chọn <strong>khung thời gian</strong>, <strong>chế độ thị trường</strong> và độ dài phiên, rồi bấm <strong>Bắt đầu phiên demo</strong>.</li>
+          <li>Phát lại giá bằng <strong>Tới 1 nến</strong> hoặc <strong>Tự chạy</strong>; đặt lệnh Mua/Bán kèm khối lượng, SL, TP (nút <strong>SL/TP theo ATR</strong> gợi ý sẵn).</li>
+          <li>Theo dõi <strong>Tài khoản ảo</strong> ở cột phải; đóng lệnh tay hoặc để SL/TP tự khớp theo biên nến (gap qua SL thì khớp ở giá mở cửa).</li>
+          <li>Bấm <strong>Kết thúc phiên</strong> để xem tổng kết lãi/lỗ, drawdown và lỗi kỷ luật.</li>
+        </ol>
+      </section>
+
       <section class="panel desk-setup">
         <h2>Thiết lập phiên</h2>
         <div class="form-row">
@@ -830,7 +850,17 @@ export async function render(root) {
   const seedInput = root.querySelector('.js-seed');
   const setupError = root.querySelector('.js-setup-error');
   const startBtn = root.querySelector('.js-start');
+  const regimeSelect = root.querySelector('.js-regime');
   let session = null;
+
+  function syncRegimeField() {
+    const isReal = root.querySelector('.js-source').value === 'real';
+    regimeSelect.disabled = isReal;
+    regimeSelect.classList.toggle('disabled', isReal);
+  }
+
+  updateDataBadge(sourceVal !== 'real');
+  syncRegimeField();
 
   function randomSeed() {
     seedInput.value = Math.floor(Math.random() * 2147483648);
@@ -917,6 +947,9 @@ export async function render(root) {
       showSourceNotice(data.simulated && source === 'real' ? data.notice || '' : '');
       const periodText = data.simulated ? '' : periodLabel(data.period);
       const n = bars.length;
+      const sourceText = data.simulated
+        ? REGIME_OPTIONS.find((o) => o.v === params.regime)?.label || params.regime
+        : 'Giá thật XAU/USD (MT5)';
       workspace.innerHTML = '';
       session = createReplaySession(workspace, {
         bars,
@@ -933,9 +966,9 @@ export async function render(root) {
           box.className = 'order-actions';
           box.style.marginTop = '10px';
           box.innerHTML = `
-            <p class="muted small" style="margin:0 12px 0 0">Phiên: ${escapeHtml(params.timeframe)} · ${
-              REGIME_OPTIONS.find((o) => o.v === params.regime)?.label || params.regime
-            } · seed ${params.seed} · ${n} nến</p>
+            <p class="muted small" style="margin:0 12px 0 0">Phiên: ${escapeHtml(params.timeframe)} · ${escapeHtml(
+              sourceText
+            )} · seed ${params.seed} · ${n} nến</p>
             <button type="button" class="btn js-again">Chạy phiên khác</button>`;
           summaryEl.appendChild(box);
           box.querySelector('.js-again').addEventListener('click', () => {
@@ -960,6 +993,7 @@ export async function render(root) {
   }
 
   root.querySelector('.js-random').addEventListener('click', randomSeed);
+  root.querySelector('.js-source').addEventListener('change', syncRegimeField);
   startBtn.addEventListener('click', startSession);
 
   fetchMarketSources().then((sources) => {
@@ -971,6 +1005,8 @@ export async function render(root) {
     if (select.value === 'real') {
       select.value = 'sim';
       persistSettings();
+      syncRegimeField();
+      updateDataBadge(true);
     }
   });
 
