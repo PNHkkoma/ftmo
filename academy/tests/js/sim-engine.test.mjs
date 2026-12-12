@@ -106,7 +106,9 @@ test('Stop out khi margin level dưới 50%: đóng lệnh lỗ nhất', () => {
   acc.onBar({ t: 1, o: 1950, h: 1960, l: 1900, c: 1905 });
   assert.equal(acc.positions.length, 0);
   assert.equal(acc.closedTrades.length, 1);
-  assert.equal(acc.closedTrades[0].reason, 'stop_out');
+  assert.equal(acc.closedTrades[0].reason, 'stopout');
+  assert.equal(acc.closedTrades[0].entry_time, null, 'mở lệnh không kèm thời gian thì entry_time null');
+  assert.equal(acc.closedTrades[0].exit_time, 1);
   approx(acc.balance, 500);
   assert.equal(acc.marginLevel, null);
 });
@@ -150,24 +152,26 @@ test('V2-04: lệnh bán bị từ chối vì thiếu margin cũng không cộng
   assert.equal(acc.positions.length, 1);
 });
 
-test('V2-11: gap mở cửa xuống dưới SL thì lệnh mua khớp ở giá mở cửa (SL nhảy giá)', () => {
+test('V2-11: gap mở cửa xuống dưới SL thì lệnh mua khớp ở giá mở cửa (reason "sl" theo hợp đồng)', () => {
   const acc = new PaperAccount({ balance: 10000, leverage: 100 });
-  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990, tp: 2020 });
-  acc.onBar({ t: 1, o: 1975, h: 1998, l: 1965, c: 1985 });
+  acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990, tp: 2020, time: 100 });
+  acc.onBar({ t: 200, o: 1975, h: 1998, l: 1965, c: 1985 });
   assert.equal(acc.positions.length, 0);
   const t = acc.closedTrades[0];
-  assert.equal(t.reason, 'sl_gap');
+  assert.equal(t.reason, 'sl');
+  assert.equal(t.entry_time, 100, 'entry_time là epoch giờ mở nến vào lệnh');
+  assert.equal(t.exit_time, 200, 'exit_time là epoch giờ mở nến đóng lệnh');
   approx(t.closePrice, 1975, 1e-9, 'khớp ở giá mở cửa nến, không phải giá SL 1990');
   approx(acc.balance, 7500);
 });
 
-test('V2-11: gap mở cửa lên trên SL thì lệnh bán khớp ở giá mở cửa (SL nhảy giá)', () => {
+test('V2-11: gap mở cửa lên trên SL thì lệnh bán khớp ở giá mở cửa (reason "sl" theo hợp đồng)', () => {
   const acc = new PaperAccount({ balance: 10000, leverage: 100 });
   acc.open({ side: 'sell', lots: 1, price: 2000, spread: 0, sl: 2010, tp: 1980 });
   acc.onBar({ t: 1, o: 2025, h: 2035, l: 2018, c: 2020 });
   assert.equal(acc.positions.length, 0);
   const t = acc.closedTrades[0];
-  assert.equal(t.reason, 'sl_gap');
+  assert.equal(t.reason, 'sl');
   approx(t.closePrice, 2025, 1e-9, 'khớp ở giá mở cửa nến, không phải giá SL 2010');
   approx(acc.balance, 7500);
 });
@@ -177,7 +181,7 @@ test('V2-11: SL nhảy giá vẫn cộng spread và trượt giá như đóng l�
   acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0, sl: 1990 });
   acc.onBar({ t: 1, o: 1980, h: 1985, l: 1970, c: 1982 }, { spread: 0.4, slippage: 0.2 });
   const t = acc.closedTrades[0];
-  assert.equal(t.reason, 'sl_gap');
+  assert.equal(t.reason, 'sl');
   approx(t.closePrice, 1980 - 0.2 - 0.2, 1e-9, 'mua: open − spread/2 − trượt giá');
 });
 

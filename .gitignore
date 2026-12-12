@@ -18,3 +18,4 @@ data/market/*
 !data/market/.gitkeep
 reports/
 .claude/
+data/raw/

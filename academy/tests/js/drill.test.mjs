@@ -9,6 +9,12 @@ import {
   overallAccuracy,
   buildChartConfig,
   chartTypeFor,
+  relAxisStep,
+  createRelTimeHooks,
+  relLabel,
+  fmtInt,
+  patternEdge,
+  patternLossNote,
 } from '../../app/static/js/pages/drill.js';
 
 function approx(actual, expected, eps = 1e-9, msg = '') {
@@ -295,4 +301,171 @@ test('chartTypeFor: random khi chưa chốt, trả loại thật sau khi chốt 
   assert.equal(chartTypeFor('random', 'macd_cross', true), 'macd_cross', 'chế độ random + đã chốt → cấu hình đúng loại');
   assert.equal(chartTypeFor('macd_cross', 'macd_cross', false), 'macd_cross', 'luyện đúng loại + chưa chốt → vẫn loại đó');
   assert.equal(chartTypeFor('pinbar_support', 'ema_pullback_up', true), 'ema_pullback_up', 'đã chốt → luôn trả loại thật của đề');
+});
+
+/* ---- S3: hook trục thời gian tương đối phải đúng quy ước gọi của chart.js ----
+   chart.js gọi this._drawTimeAxis(L) và this._drawReadout(L, idx) với đối số đầu
+   tiên là KHUNG BỐ CỤC. Trước đây drill định nghĩa hook nhận (chart, L) nên L là
+   undefined → TypeError "Cannot read properties of undefined (reading 'plotW')"
+   ở mọi lần nạp đề và mỗi lần đổi kích thước màn hình. */
+
+function makeCtxStub() {
+  const calls = { fillText: [] };
+  return {
+    calls,
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    setTransform() {},
+    save() {},
+    restore() {},
+    beginPath() {},
+    closePath() {},
+    rect() {},
+    clip() {},
+    clearRect() {},
+    fillRect() {},
+    strokeRect() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    fillText(text) {
+      calls.fillText.push(String(text));
+    },
+    strokeText() {},
+    arc() {},
+    setLineDash() {},
+    measureText: () => ({ width: 10 }),
+  };
+}
+
+const LAYOUT = {
+  w: 800,
+  h: 300,
+  plotLeft: 8,
+  plotRight: 730,
+  plotW: 722,
+  mainTop: 8,
+  mainBottom: 228,
+  mainH: 220,
+  n: 160,
+};
+
+function makeChartApi(bars = null) {
+  const ctx = makeCtxStub();
+  return {
+    ctx,
+    bars: bars || [{ t: 1000, o: 2000, h: 2005, l: 1995, c: 2002, v: 10 }],
+    _xAt: (L, i) => L.plotLeft + (i + 0.5) * (L.plotW / Math.max(1, L.n)),
+  };
+}
+
+test('relAxisStep: chọn bước nhảy theo chiều rộng vẽ, tối thiểu 2 nhãn, bước ≥ 1', () => {
+  assert.equal(relAxisStep(722, 160), 20, '722px → tối đa 8 nhãn → bước ceil(160/8)');
+  assert.equal(relAxisStep(300, 160), 54, '300px → 3 nhãn → bước ceil(160/3)');
+  assert.equal(relAxisStep(90, 10), 5, '90px → tối thiểu 2 nhãn → bước 5');
+  assert.equal(relAxisStep(0, 160), 80, 'chiều rộng 0 → 2 nhãn');
+  assert.equal(relAxisStep(722, 0), 1, 'không có nến → bước 1');
+  assert.equal(relAxisStep(722, 1), 1);
+  assert.equal(relAxisStep(undefined, 10), 5, 'thiếu chiều rộng → dùng tối thiểu 2 nhãn, không gây lỗi');
+});
+
+test('createRelTimeHooks: drawTimeAxis(L) nhận layout trước — không ném plotW lỗi và vẽ nhãn tương đối', () => {
+  const api = makeChartApi();
+  const hooks = createRelTimeHooks(api, { signalIndex: () => 100 });
+  assert.doesNotThrow(() => hooks.drawTimeAxis(LAYOUT), 'gọi đúng quy ước chart.js phải không ném lỗi');
+  const labels = api.ctx.calls.fillText;
+  assert.ok(labels.length > 0, 'phải vẽ ít nhất một nhãn');
+  assert.ok(labels.includes('−60'), 'nhãn tương đối −60 phải xuất hiện');
+  assert.ok(labels.includes('0'), 'nhãn 0 tại nến tín hiệu');
+  assert.ok(labels.includes('+20'), 'nhãn dương sau nến tín hiệu');
+  assert.ok(!labels.some((t) => /^\d{2}\/\d{2}/.test(t)), 'không được vẽ ngày tháng trước khi chốt');
+});
+
+test('createRelTimeHooks: drawReadout(L, idx) nhận layout trước, đọc bar từ chartApi.bars', () => {
+  const bars = [];
+  for (let i = 0; i < 160; i++) bars.push({ t: 1000 + i, o: 2000, h: 2005, l: 1995, c: 2002, v: 10 });
+  const api = makeChartApi(bars);
+  const hooks = createRelTimeHooks(api, { signalIndex: () => 100 });
+  assert.doesNotThrow(() => hooks.drawReadout(LAYOUT, 100));
+  const labels = api.ctx.calls.fillText;
+  assert.ok(labels.some((t) => t.startsWith('Nến 0')), 'nhãn "Nến 0" cho nến tín hiệu');
+  assert.ok(labels.some((t) => t.startsWith('O ')), 'dải đọc số có giá mở');
+  assert.doesNotThrow(() => hooks.drawReadout(LAYOUT, 999), 'index ngoài dãy không ném lỗi');
+});
+
+test('createRelTimeHooks: đầu vào thiếu/không hợp lệ thì bỏ qua vẽ, không ném lỗi', () => {
+  const api = makeChartApi();
+  const hooks = createRelTimeHooks(api, { signalIndex: () => 0 });
+  assert.doesNotThrow(() => hooks.drawTimeAxis(null));
+  assert.doesNotThrow(() => hooks.drawTimeAxis(undefined));
+  assert.doesNotThrow(() => hooks.drawTimeAxis({}));
+  assert.doesNotThrow(() => hooks.drawReadout(null, 0));
+  assert.doesNotThrow(() => hooks.drawReadout(LAYOUT, 0));
+  assert.doesNotThrow(() => createRelTimeHooks(null).drawTimeAxis(LAYOUT));
+});
+
+test('relLabel phối hợp signalIndex: nhãn tương đối dùng dấu trừ hiển thị', () => {
+  assert.equal(relLabel(40, 100), '−60');
+  assert.equal(relLabel(100, 100), '0');
+  assert.equal(relLabel(103, 100), '+3');
+});
+
+/* ---- S4: câu "đọc đúng mẫu nhưng lệnh vẫn thua" theo thống kê thật ---- */
+
+test('fmtInt: số đếm kiểu Việt Nam với dấu chấm hàng nghìn', () => {
+  assert.equal(fmtInt(2582), '2.582');
+  assert.equal(fmtInt(120), '120');
+  assert.equal(fmtInt(1234567), '1.234.567');
+  assert.equal(fmtInt(0), '0');
+  assert.equal(fmtInt('x'), 'x');
+});
+
+test('patternEdge: chênh lệch win_pct − baseline_win_pct; null khi thiếu số liệu', () => {
+  approx(patternEdge({ win_pct: 55.5, baseline_win_pct: 48.2 }), 7.3, 1e-9);
+  approx(patternEdge({ win_pct: 40, baseline_win_pct: 52 }), -12, 1e-9);
+  assert.equal(patternEdge({ win_pct: 40 }), null, 'thiếu baseline');
+  assert.equal(patternEdge({ baseline_win_pct: 52 }), null, 'thiếu win_pct');
+  assert.equal(patternEdge({ win_pct: '', baseline_win_pct: 52 }), null, "chuỗi rỗng không tính thành 0");
+  assert.equal(patternEdge(null), null);
+});
+
+test('patternLossNote: chênh lệch < 3 điểm — đừng dồn niềm tin vào riêng hình mẫu', () => {
+  const below = patternLossNote({ n: 2582, win_pct: 49, baseline_win_pct: 48 });
+  assert.ok(below.includes('đọc đúng mẫu theo sách nhưng lệnh vẫn thua'), below);
+  assert.ok(below.includes('không thắng nhiều hơn vào lệnh ngẫu nhiên'), below);
+  assert.ok(below.includes('đừng dồn niềm tin vào riêng hình mẫu'), below);
+
+  const equal = patternLossNote({ n: 100, win_pct: 50, baseline_win_pct: 50 });
+  assert.ok(equal.includes('không thắng nhiều hơn vào lệnh ngẫu nhiên'), equal);
+
+  const worse = patternLossNote({ n: 100, win_pct: 40, baseline_win_pct: 52 });
+  assert.ok(worse.includes('không thắng nhiều hơn vào lệnh ngẫu nhiên'), worse);
+
+  assert.ok(patternLossNote(null).includes('không thắng nhiều hơn'), 'thiếu thống kê vẫn phải cảnh báo');
+  assert.ok(patternLossNote({ n: 100, win_pct: 51 }).includes('không thắng nhiều hơn'), 'thiếu baseline vẫn phải cảnh báo');
+});
+
+test('patternLossNote: chênh lệch ≥ 3 điểm — nêu mức nhỉnh và nhắc vẫn thua đa số lệnh', () => {
+  const note = patternLossNote({ n: 2582, win_pct: 44.5, baseline_win_pct: 38.2 });
+  assert.ok(note.includes('6,3 điểm phần trăm'), note);
+  assert.ok(note.includes('44,5%'), note);
+  assert.ok(note.includes('38,2%'), note);
+  assert.ok(note.includes('thua đa số lệnh'), note);
+
+  const strong = patternLossNote({ n: 500, win_pct: 58, baseline_win_pct: 50 });
+  assert.ok(strong.includes('8 điểm phần trăm'), strong);
+  assert.ok(!strong.includes('thua đa số lệnh'), 'win ≥ 50% thì không được nói "thua đa số lệnh"');
+  assert.ok(strong.includes('không bảo đảm nó thắng mỗi lần'), strong);
+});
+
+test('patternLossNote: ngưỡng đúng 3 điểm phần trăm', () => {
+  const at2_9 = patternLossNote({ n: 100, win_pct: 50.9, baseline_win_pct: 48 });
+  assert.ok(at2_9.includes('không thắng nhiều hơn vào lệnh ngẫu nhiên'), '2,9 điểm → cảnh báo');
+  const at3 = patternLossNote({ n: 100, win_pct: 51, baseline_win_pct: 48 });
+  assert.ok(at3.includes('3 điểm phần trăm'), 'đúng 3 điểm → nêu mức nhỉnh');
 });

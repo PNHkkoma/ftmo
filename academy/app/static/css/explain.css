@@ -1,0 +1,236 @@
+/* explain.css — ô giải thích lệnh (explain-panel.js) và dòng sự kiện phát lại
+   (event-feed.js). Dùng chung token màu của app.css: giấy trắng, xanh #346538,
+   vàng #b8860b, đỏ #a8402f. */
+
+/* ---- Ô giải thích ---- */
+
+.explain-panel { min-width: 0; }
+
+.ex-loading { margin: 0; }
+
+.ex-error .form-error { margin: 0 0 8px; }
+
+.ex-verdict-badge { margin: 0 0 6px; }
+
+.ex-verdict-title { margin: 0 0 4px; font-size: 17px; }
+
+.ex-verdict-text { margin: 0 0 12px; }
+
+.ex-section { margin: 0 0 12px; }
+
+.ex-section h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.ex-factors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-factor {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.ex-factor .ex-group { flex: 0 0 auto; }
+
+.ex-factor-body { min-width: 0; overflow-wrap: anywhere; }
+
+.ex-keybar p { margin: 0 0 8px; overflow-wrap: anywhere; }
+
+/* Các mục đóng/mở: tin, chuyện gì xảy ra, bối cảnh, so sánh ngẫu nhiên */
+.ex-details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  background: var(--bg);
+}
+
+.ex-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 2px 0;
+}
+
+.ex-details > summary:hover { color: var(--gold); }
+
+.ex-details[open] > summary { margin-bottom: 8px; }
+
+.ex-details p:last-child,
+.ex-details ul:last-child,
+.ex-details article:last-child { margin-bottom: 0; }
+
+.ex-events,
+.ex-macro {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+}
+
+.ex-events li,
+.ex-macro li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+.ex-event-time,
+.ex-event-nums { font-variant-numeric: tabular-nums; }
+
+.ex-event-nums { color: var(--ink-soft); }
+
+/* Tin phụ cùng giờ: cỡ nhỏ ngay dưới tin chính trong nhóm. */
+.ex-event-sub {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.ex-cov-note { margin-top: 8px; }
+
+.ex-news-item {
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.ex-news-item h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-family: var(--font-title);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+
+.ex-news-item p { font-size: 13.5px; overflow-wrap: anywhere; }
+
+.ex-expert { color: var(--ink-soft); }
+
+.ex-news-sources {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.ex-news-sources li { margin-bottom: 2px; }
+
+.ex-news-sources a,
+.ex-lessons a { word-break: break-word; }
+
+/* Thanh so sánh "vào lệnh ngẫu nhiên": đỏ = chạm SL trước, xanh = chạm TP trước */
+.ex-bar {
+  display: flex;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.ex-bar span { display: block; height: 100%; }
+
+.ex-bar-sl { background: var(--red); }
+.ex-bar-tp { background: var(--green); }
+.ex-bar-rest { background: #e5e1d8; }
+
+.ex-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  align-items: center;
+}
+
+.ex-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.ex-dot-sl { background: var(--red); }
+.ex-dot-tp { background: var(--green); }
+.ex-dot-rest { background: #e5e1d8; border: 1px solid var(--line); }
+
+.ex-lessons ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
+.ex-lessons li { margin-bottom: 4px; }
+
+/* ---- Dòng sự kiện phát lại (event-feed.js) ---- */
+
+.event-feed-wrap { min-width: 0; }
+
+.event-feed .ev-time {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #8a6508;
+}
+
+.event-feed .ev-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-soft);
+  margin-right: 4px;
+}
+
+.event-feed .ev-upcoming { background: var(--bg); border-color: var(--line); color: var(--ink-soft); }
+.event-feed .ev-upcoming .ev-time { color: var(--ink-faint); }
+
+.event-feed .ev-countdown { color: var(--ink-faint); font-size: 12.5px; white-space: nowrap; }
+
+.event-feed .ev-done { background: var(--green-soft); border-color: #cfdccf; }
+
+.event-feed .ev-part { margin-right: 8px; white-space: nowrap; }
+.event-feed .ev-part-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-faint); }
+
+.event-feed .ev-empty { background: transparent; border-style: dashed; color: var(--ink-faint); }
+
+/* Hai khối "Sắp tới" / "Đã xảy ra" của dòng sự kiện phát lại. */
+.event-feed .ev-sep {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  padding: 2px 2px 0;
+}
+
+/* Tin phụ cùng giờ: cỡ nhỏ, nằm trọn dòng dưới tin chính. */
+.event-item { flex-wrap: wrap; }
+.event-item > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.event-feed .ev-sub {
+  flex: 1 1 100%;
+  font-size: 12px;
+  color: var(--ink-soft);
+  border-top: 1px dashed rgba(36, 38, 36, 0.12);
+  margin-top: 3px;
+  padding-top: 3px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .event-feed .ev-part { white-space: normal; }
+  .ex-details { padding: 8px 10px; }
+}

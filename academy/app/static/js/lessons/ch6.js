@@ -197,7 +197,7 @@ export default {
 <p>Khác với giao dịch XAU/USD (đặt cược ngắn hạn vào giá), <strong>tích lũy vàng vật chất</strong> là chiến lược nhiều năm: mua dần đều, giữ, và để vàng làm đúng nhiệm vụ của nó — bảo toàn sức mua và đa dạng hóa tài sản. Đây là phong cách phù hợp với đa số người đi làm, không cần ngồi trước biểu đồ.</p>
 
 <h3>Trung bình hóa giá (DCA): mua đều, đừng đoán đáy</h3>
-<p>Thay cố đoán điểm đáy, mua một lượng cố định theo chu kỳ cố định. Ví dụ: mỗi tháng dành 3 triệu đồng mua vàng. Tháng giá cao mua ít gram hơn, tháng giá thấp mua nhiều hơn — trung bình dài hạn, giá vốn của bạn nằm giữa vùng dao động. Nhìn lại giai đoạn 2020–2025: vàng từ ~1.900 USD/oz rớt về vùng 1.620 năm 2022 rồi vượt 2.600 USD/oz. Người mua đều hàng tháng suốt giai đoạn đó đã mua được cả vùng đỉnh lẫn vùng đáy, và giá vốn trung bình thấp hơn rõ rệt so với mua một lần ở đỉnh.</p>
+<p>Thay cố đoán điểm đáy, mua một lượng cố định theo chu kỳ cố định. Ví dụ: mỗi tháng dành 3 triệu đồng mua vàng. Tháng giá cao mua ít gram hơn, tháng giá thấp mua nhiều hơn — trung bình dài hạn, giá vốn của bạn nằm giữa vùng dao động. Nhìn lại gần đây: vàng rớt về vùng 1.615 USD/oz năm 2022, lên gần 5.600 USD/oz tháng 1/2026, rồi mất gần 39% chỉ trong mười tháng. Người mua đều hàng tháng suốt giai đoạn đó đã mua được cả vùng đỉnh lẫn vùng đáy, và giá vốn trung bình thấp hơn rõ rệt so với mua một lần ở đỉnh.</p>
 
 <h3>Phân bổ hợp lý</h3>
 <ul>
@@ -207,15 +207,15 @@ export default {
 </ul>
 
 <h3>Chọn kênh mua tại Việt Nam</h3>
-<p>Nhớ bài chênh lệch giá SJC – thế giới ở chương 1: vàng miếng SJC thường đắt hơn giá thế giới quy đổi hàng triệu đồng mỗi lượng, còn <strong>nhẫn trơn 24K</strong> bám giá thế giới gần hơn và chênh lệch mua–bán nhỏ hơn. Cần cân nhắc: mục đích (tích sản thanh khoản → nhẫn trơn; của để dành truyền thống → SJC nhưng chấp nhận chênh lệch), nơi mua uy tín (ngân hàng, doanh nghiệp vàng lớn), giữ hóa đơn chứng từ, và bảo quản (hộp mật ngân hàng hoặc két riêng — đừng giấu lỏng đến mức quên vị trí).</p>
+<p>Nhớ bài chênh lệch giá SJC – thế giới ở chương 1: vàng miếng SJC thường đắt hơn giá thế giới quy đổi hàng triệu đồng mỗi lượng, còn <strong>nhẫn trơn 24K</strong> cũng có thể chênh cao tương tự. Vì vậy, trước khi mua, hãy so <strong>giá bán, giá mua lại và mức chênh so với thế giới</strong> của từng nơi — mỗi ngân hàng, doanh nghiệp vàng một mức. Cần cân nhắc: mục đích (tích sản thanh khoản → nhẫn trơn; của để dành truyền thống → SJC nhưng chấp nhận chênh lệch), nơi mua uy tín (ngân hàng, doanh nghiệp vàng lớn), giữ hóa đơn chứng từ, và bảo quản (hộp mật ngân hàng hoặc két riêng — đừng giấu lỏng đến mức quên vị trí).</p>
 
 <p><em>Cảnh báo:</em> vàng vật chất không sinh lãi, có chênh lệch mua–bán, và giá có thể giảm nhiều năm liền. Tích lũy vàng là bảo toàn, không phải làm giàu nhanh. Đừng vay mua vàng, đừng cầm cố vàng để vay nóng mua thêm vàng — đó là đòn bẩy ẩn nguy hiểm nhất với người thường, và đây không phải khuyến nghị mua bán.</p>
       `,
       keyPoints: [
         'Tích lũy vàng = mua đều theo chu kỳ (DCA) và giữ dài hạn; không cố đoán đáy.',
-        'Giai đoạn 2020–2025: vàng ~1.900 → 1.620 → trên 2.600 USD/oz; mua đều giúp giá vốn nằm giữa vùng dao động.',
+        'Gần đây: vàng rớt về vùng 1.615 năm 2022, lên gần 5.600 tháng 1/2026, rồi mất gần 39% chỉ trong mười tháng; mua đều giúp giá vốn nằm giữa vùng dao động.',
         'Tỷ lệ tham khảo 5–15% tài sản; dự phòng khẩn cấp để riêng bằng tiền mặt; tái cân bằng khi lệch mục tiêu.',
-        'Ở Việt Nam: nhẫn trơn 24K bám giá thế giới gần hơn SJC; mua nơi uy tín, giữ hóa đơn, bảo quản an toàn; không vay tiền mua vàng.',
+        'Ở Việt Nam: so giá bán, giá mua lại và mức chênh so với thế giới của từng nơi trước khi mua; mua nơi uy tín, giữ hóa đơn, bảo quản an toàn; không vay tiền mua vàng.',
       ],
     },
   ],
@@ -285,7 +285,7 @@ export default {
       ],
       answer: 2,
       explain:
-        'DCA loại bỏ áp lực đoán đáy; tỷ lệ 5–15% giữ vai trò bảo hiểm của vàng; tái cân bằng tự động mua thấp bán cao; mua kênh uy tín (ở Việt Nam thường cân nhắc nhẫn trơn 24K vì bám giá thế giới gần hơn SJC). Ba lựa chọn còn lại đều là đòn bẩy ẩn hoặc đánh bạc tất tay.',
+        'DCA loại bỏ áp lực đoán đáy; tỷ lệ 5–15% giữ vai trò bảo hiểm của vàng; tái cân bằng tự động mua thấp bán cao; mua kênh uy tín (ở Việt Nam, hãy so giá bán, giá mua lại và mức chênh so với thế giới của từng nơi trước khi chọn). Ba lựa chọn còn lại đều là đòn bẩy ẩn hoặc đánh bạc tất tay.',
     },
   ],
 };

@@ -1,11 +1,368 @@
+import json
+from datetime import datetime, timezone
+
 import pytest
 
 from app.services import analysis as analysis_service
-from app.services import market_data
+from app.services import context, market_data
 
 TREND_VALUES = {"tang", "giam", "di_ngang"}
 FIB_RATIOS = ("23.6", "38.2", "50.0", "61.8", "78.6")
 PIVOT_KEYS = {"p", "r1", "s1", "r2", "s2", "r3", "s3"}
+
+BASE = int(datetime(2024, 1, 1, tzinfo=timezone.utc).timestamp())
+AT_100H = BASE + 100 * 3600
+AS_OF_FULL = BASE + 399 * 3600  # 2024-01-17T15:00:00Z
+
+BULL_FUNDAMENTALS = {
+    "real_yield": "down",
+    "dxy": "down",
+    "fed": "dovish",
+    "geopolitics": "high",
+    "cb_buying": "strong",
+}
+BEAR_FUNDAMENTALS = {
+    "real_yield": "up",
+    "dxy": "up",
+    "fed": "hawkish",
+    "geopolitics": "normal",
+    "cb_buying": "weak",
+}
+
+CALENDAR = [
+    {
+        "t": BASE + 14 * 86400 + 14 * 3600 + 1800,  # 2024-01-15T14:30Z, trong 7 ngày trước
+        "country": "US",
+        "code": "nonfarm-payrolls",
+        "name": "Nonfarm Payrolls",
+        "impact": 3,
+        "unit": 4,
+        "mult": 1,
+        "digits": 0,
+        "actual": 303.0,
+        "forecast": 200.0,
+        "previous": 270.0,
+        "revised": None,
+    },
+    {
+        "t": BASE + 15 * 86400 + 10 * 3600,  # impact 2: không vào recent/upcoming
+        "country": "US",
+        "code": "ism-manufacturing-pmi",
+        "name": "ISM Manufacturing PMI",
+        "impact": 2,
+        "unit": 0,
+        "mult": 0,
+        "digits": 1,
+        "actual": 50.3,
+        "forecast": 48.5,
+        "previous": 47.8,
+        "revised": None,
+    },
+    {
+        "t": AS_OF_FULL + 3 * 86400,  # tương lai với as_of: vào upcoming
+        "country": "US",
+        "code": "consumer-price-index-yy",
+        "name": "CPI YoY",
+        "impact": 3,
+        "unit": 1,
+        "mult": 0,
+        "digits": 1,
+        "actual": None,
+        "forecast": 3.1,
+        "previous": 3.2,
+        "revised": None,
+    },
+    {
+        "t": BASE - 40 * 86400,  # quá cũ: không vào recent
+        "country": "US",
+        "code": "nonfarm-payrolls",
+        "name": "Nonfarm Payrolls",
+        "impact": 3,
+        "unit": 4,
+        "mult": 1,
+        "digits": 0,
+        "actual": 200.0,
+        "forecast": 190.0,
+        "previous": 180.0,
+        "revised": None,
+    },
+]
+
+NEWS = [
+    {
+        "id": "tin-thu",
+        "from": "2024-01-12T00:00Z",
+        "to": "2024-01-13T00:00Z",
+        "reveal": "2024-01-12T06:00Z",
+        "title": "Tin đã kiểm nguồn gần thời điểm phân tích (kể cả diễn biến giá về sau)",
+        "flash": "Tin thử vừa được công bố.",
+        "sources": ["https://example.com/tin-thu"],
+    },
+    {
+        "id": "tin-cong-bo-sau-at",
+        "from": "2024-01-04T00:00Z",
+        "to": "2024-01-04T22:00Z",
+        "reveal": "2024-01-05T10:00Z",  # sau `at` (04:00) nhưng trước as_of mới nhất
+        "title": "Tin công bố sau thời điểm phân tích",
+        "flash": "Tin này chưa ra công chúng tại thời điểm phân tích.",
+        "sources": ["https://example.com/tin-cong-bo-sau-at"],
+    },
+]
+
+MACRO = {
+    "DFII10": [["2023-12-01", 2.0 + 0.02 * i] for i in range(25)],  # tăng 0,4 -> "up"
+    "DTWEXBGS": [["2023-12-01", 105.0] for _ in range(25)],  # phẳng
+    "DFEDTARU": [["2023-11-01", 5.25], ["2023-12-15", 5.5]],  # đổi +0,25 gần đây
+    "DGS10": [["2023-12-01", 4.2] for _ in range(25)],
+    "SP500": [["2023-12-01", 4700.0 + i] for i in range(25)],
+}
+
+
+def _write_csv(path, rows, spread=0.2):
+    lines = ["time,open,high,low,close,volume,spread"]
+    lines += [f"{t},{o},{h},{low},{c},{v},{spread}" for t, o, h, low, c, v in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _rising(count, step_seconds, base_t, start, step):
+    rows = []
+    for i in range(count):
+        c = round(start + step * i, 4)
+        o = round(start + step * (i - 1), 4) if i > 0 else start
+        rows.append((base_t + i * step_seconds, o, round(c + 0.5, 4), round(o - 0.5, 4), c, 100.0))
+    return rows
+
+
+@pytest.fixture()
+def env(tmp_path, monkeypatch):
+    # H1 tăng đều 400 nến; M15 tăng 500 nến đầu rồi giảm 300 nến (thử cắt tại at).
+    _write_csv(tmp_path / "XAUUSD_H1.csv", _rising(400, 3600, BASE, 2000.0, 0.5))
+    rows = _rising(500, 900, BASE, 2000.0, 0.5)
+    rows += _rising(300, 900, BASE + 500 * 900, 2250.0, -0.8)
+    _write_csv(tmp_path / "XAUUSD_M15.csv", rows)
+    (tmp_path / "calendar.json").write_text(
+        json.dumps(CALENDAR, ensure_ascii=False), encoding="utf-8"
+    )
+    (tmp_path / "events.json").write_text(json.dumps(NEWS, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "macro.json").write_text(json.dumps(MACRO), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(context, "EVENTS_PATH", tmp_path / "events.json")
+    market_data.clear_cache()
+    yield tmp_path
+    market_data.clear_cache()
+
+
+EXPECTED_KEYS = {
+    "timeframe",
+    "as_of",
+    "bars",
+    "trend",
+    "momentum",
+    "volatility",
+    "levels",
+    "fibonacci",
+    "pivots",
+    "fundamental_score",
+    "bias",
+    "scenarios",
+    "macro_auto",
+    "recent",
+    "upcoming",
+    "lookback",
+    "summary_vi",
+    "disclaimer",
+}
+
+
+def test_response_structure(client, env):
+    response = client.post("/api/analysis", json={"timeframe": "H1"})
+    assert response.status_code == 200
+    data = response.json()
+    assert set(data) == EXPECTED_KEYS
+    assert data["timeframe"] == "H1"
+    assert data["as_of"] == "2024-01-17T15:00:00Z"
+    # `bars`: tối đa 300 nến dùng để phân tích, kết thúc tại nến mới nhất.
+    assert 0 < len(data["bars"]) <= 300
+    assert data["bars"][-1]["t"] == int(datetime(2024, 1, 17, 15, tzinfo=timezone.utc).timestamp())
+    assert set(data["bars"][0]) == {"t", "o", "h", "l", "c", "v"}
+    assert set(data["trend"]) == {"H4", "H1", "M15"}
+    assert set(data["momentum"]) == {"rsi", "macd_hist", "text"}
+    assert set(data["volatility"]) == {"atr", "atr_pct", "text"}
+    assert set(data["levels"]) == {"support", "resistance"}
+    assert set(data["fibonacci"]) == {"direction", "high", "low", "levels"}
+    assert set(data["pivots"]) == PIVOT_KEYS
+    assert set(data["scenarios"]) == {"bull", "bear"}
+    for side in ("bull", "bear"):
+        assert set(data["scenarios"][side]) == {"trigger", "target", "invalidation", "text"}
+    assert data["bias"] in {"tang", "giam", "trung_lap"}
+    assert isinstance(data["recent"], list) and data["recent"]
+    assert isinstance(data["upcoming"], list) and data["upcoming"]
+    assert data["lookback"] is None  # at bỏ trống = mới nhất, không có 24 nến phía sau
+    assert "không phải khuyến nghị đầu tư" in data["disclaimer"]
+    assert "mô phỏng" not in data["summary_vi"].lower()
+
+
+def test_macro_auto_computed_and_used_as_default(client, env):
+    data = client.post("/api/analysis", json={"timeframe": "H1"}).json()
+    macro = data["macro_auto"]
+    assert macro["real_yield"]["dir"] == "up"
+    assert macro["real_yield"]["change"] == 0.4
+    assert macro["dxy"]["dir"] == "flat"
+    assert macro["fed"]["dir"] == "hawkish"
+    assert macro["fed"]["last_change"] == 0.25
+    # Mặc định khi người dùng không gửi: real_yield up (-2) + fed hawkish (-2).
+    assert data["fundamental_score"] == -4
+    assert "lãi suất thực tăng" in data["summary_vi"]
+
+
+def test_summary_numbers_vietnamese_and_fib_reference(client, env):
+    """Số trong văn bản kiểu Việt Nam; Fibonacci là vùng tham chiếu, không phải điểm đảo chiều."""
+    data = client.post("/api/analysis", json={"timeframe": "H1"}).json()
+    summary = data["summary_vi"]
+    assert "vùng tham chiếu, không phải điểm đảo chiều chắc chắn" in summary
+    assert "nơi giá thường phản ứng" not in summary
+    # Biên độ nến cố định 1,50 USD -> ATR(14) in ra "1,50", phần trăm in ra "0,07".
+    assert "ATR(14) khoảng 1,50 USD (0,07% giá mỗi nến)" in data["volatility"]["text"]
+    assert "RSI 100,0" in data["momentum"]["text"]
+
+
+def test_macro_auto_reports_change_points(client, env):
+    data = client.post("/api/analysis", json={"timeframe": "H1"}).json()
+    macro = data["macro_auto"]
+    assert macro["real_yield"]["change_points"] == 20
+    assert macro["dxy"]["change_points"] == 20
+    assert macro["real_yield"]["change"] == 0.4
+
+
+def test_fundamentals_override_macro_auto(client, env):
+    bull = client.post(
+        "/api/analysis", json={"timeframe": "H1", "fundamentals": BULL_FUNDAMENTALS}
+    ).json()
+    bear = client.post(
+        "/api/analysis", json={"timeframe": "H1", "fundamentals": BEAR_FUNDAMENTALS}
+    ).json()
+    assert bull["fundamental_score"] == 10
+    assert bear["fundamental_score"] == -8
+    assert bull["bias"] != bear["bias"]
+
+
+def test_at_limits_candles_and_enables_lookback(client, env):
+    data = client.post("/api/analysis", json={"timeframe": "H1", "at": AT_100H}).json()
+    assert data["as_of"] == "2024-01-05T04:00:00Z"
+    # bars kết thúc đúng tại `at` để giao diện vẽ đúng thời điểm.
+    assert data["bars"][-1]["t"] == AT_100H
+    assert data["lookback"] is not None
+    lookback = data["lookback"]
+    assert set(lookback) == {"side", "bar", "t", "trigger", "extreme", "move", "text"}
+    assert lookback["side"] in {"bull", "bear"}
+    assert lookback["bar"] and 1 <= lookback["bar"] <= 24
+    assert lookback["text"]
+
+
+def test_at_before_data_returns_503(client, env):
+    response = client.post("/api/analysis", json={"timeframe": "H1", "at": BASE - 10 * 86400})
+    assert response.status_code == 503
+
+
+def test_recent_contains_impact3_and_news(client, env):
+    data = client.post("/api/analysis", json={"timeframe": "H1"}).json()
+    recent = data["recent"]
+    kinds = {item["kind"] for item in recent}
+    assert kinds == {"calendar", "news"}
+    nfp = next(
+        item for item in recent if item["kind"] == "calendar" and item["t"] == CALENDAR[0]["t"]
+    )
+    assert nfp["title"] == "Việc làm phi nông nghiệp (NFP)"
+    assert nfp["actual"] == "303 nghìn"
+    assert nfp["previous"] == "270 nghìn"
+    assert "forecast" not in nfp
+    assert "surprise" not in nfp
+    assert "gold_move" in nfp
+    # Mục news hiện bằng câu flash (kèm trường gốc ở /api/context), không dùng title.
+    news = next(
+        item for item in recent if item["kind"] == "news" and item["t"] == _ts("2024-01-12T06:00Z")
+    )
+    assert news["title"] == "Tin thử vừa được công bố."
+    assert news["url"] == NEWS[0]["sources"][0]
+    # impact 2 và sự kiện quá cũ không được đưa vào recent.
+    assert all(item["t"] != CALENDAR[1]["t"] and item["t"] != CALENDAR[3]["t"] for item in recent)
+    times = [item["t"] for item in recent]
+    assert times == sorted(times)
+
+
+def test_recent_hides_news_revealed_after_at(client, env):
+    """`at` ở quá khứ: recent chỉ lấy news có reveal <= at, không lộ sự kiện chưa công bố."""
+    data = client.post("/api/analysis", json={"timeframe": "H1", "at": AT_100H}).json()
+    recent = data["recent"]
+    news = [item for item in recent if item["kind"] == "news"]
+    # "tin-cong-bo-sau-at" có from (04/01) trong 7 ngày trước `at` nhưng reveal (10:00)
+    # sau `at` (04:00) -> không được xuất hiện.
+    assert all(item["title"] != "Tin công bố sau thời điểm phân tích" for item in news)
+    assert all("chưa ra công chúng" not in item["title"] for item in news)
+
+
+def test_upcoming_name_time_previous_only(client, env):
+    """Sự kiện sắp tới chỉ có tên, giờ, kỳ trước — không có số dự báo của lịch MT5."""
+    data = client.post("/api/analysis", json={"timeframe": "H1"}).json()
+    upcoming = data["upcoming"]
+    assert len(upcoming) == 1
+    item = upcoming[0]
+    assert set(item) == {"t", "title", "previous"}
+    assert item["title"] == "CPI theo năm"
+    assert item["previous"] == "3,2%"
+    assert item["t"] == CALENDAR[2]["t"]
+
+
+def test_analysis_response_has_no_forecast_keys(client, env):
+    """Không phản hồi /api/analysis nào chứa khóa forecast/surprise hay chữ "theo lịch MT5"."""
+    for payload in ({"timeframe": "H1"}, {"timeframe": "H1", "at": AT_100H}):
+        data = client.post("/api/analysis", json=payload).json()
+        _assert_no_forecast_keys(data)
+        assert "theo lịch MT5" not in json.dumps(data, ensure_ascii=False)
+
+
+def _assert_no_forecast_keys(node) -> None:
+    if isinstance(node, dict):
+        assert "forecast" not in node, node
+        assert "surprise" not in node, node
+        for value in node.values():
+            _assert_no_forecast_keys(value)
+    elif isinstance(node, list):
+        for value in node:
+            _assert_no_forecast_keys(value)
+
+
+def _ts(iso: str) -> int:
+    return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp())
+
+
+def test_old_payload_fields_are_ignored(client, env):
+    # Frontend cũ vẫn gửi seed/source: pydantic bỏ qua trường thừa, không 422.
+    response = client.post("/api/analysis", json={"timeframe": "H1", "seed": 3, "source": "real"})
+    assert response.status_code == 200
+
+
+def test_422_on_invalid_timeframe_and_at(client, env):
+    assert client.post("/api/analysis", json={"timeframe": "X1"}).status_code == 422
+    assert client.post("/api/analysis", json={"timeframe": "H1", "at": "abc"}).status_code == 422
+
+
+def test_503_when_no_price_data(client, tmp_path, monkeypatch):
+    empty = tmp_path / "trong"
+    empty.mkdir()
+    monkeypatch.setenv("MARKET_DATA_DIR", str(empty))
+    market_data.clear_cache()
+    try:
+        response = client.post("/api/analysis", json={"timeframe": "H1"})
+        assert response.status_code == 503
+        assert "dữ liệu" in response.json()["detail"].lower()
+    finally:
+        market_data.clear_cache()
+
+
+# ---------------------------------------------------------------------------
+# Kiểm thử mức service cho các phần kỹ thuật giữ lại
+# ---------------------------------------------------------------------------
 
 
 def _linear_bars(count=120, start=2000.0, step=2.5, t0=1735689600):
@@ -47,184 +404,10 @@ def _flat_bars(count=120, start=2000.0, amplitude=2.0, t0=1735689600):
     return bars
 
 
-BULL_FUNDAMENTALS = {
-    "real_yield": "down",
-    "dxy": "down",
-    "fed": "dovish",
-    "geopolitics": "high",
-    "cb_buying": "strong",
-}
-BEAR_FUNDAMENTALS = {
-    "real_yield": "up",
-    "dxy": "up",
-    "fed": "hawkish",
-    "geopolitics": "normal",
-    "cb_buying": "weak",
-}
-
-
-def test_analysis_response_structure(client):
-    response = client.post("/api/analysis", json={"timeframe": "H1", "seed": 7})
-    assert response.status_code == 200
-    data = response.json()
-    assert set(data) == {
-        "timeframe",
-        "trend",
-        "momentum",
-        "volatility",
-        "levels",
-        "fibonacci",
-        "pivots",
-        "fundamental_score",
-        "bias",
-        "scenarios",
-        "summary_vi",
-        "disclaimer",
-    }
-    assert data["timeframe"] == "H1"
-    assert set(data["trend"]) == {"H4", "H1", "M15"}
-    assert data["trend"]["M15"] == "khong_co"
-    for value in (data["trend"]["H4"], data["trend"]["H1"]):
-        assert value in TREND_VALUES
-    assert set(data["momentum"]) == {"rsi", "macd_hist", "text"}
-    assert isinstance(data["momentum"]["rsi"], float)
-    assert isinstance(data["momentum"]["macd_hist"], float)
-    assert isinstance(data["momentum"]["text"], str) and data["momentum"]["text"]
-    assert set(data["volatility"]) == {"atr", "atr_pct", "text"}
-    assert isinstance(data["volatility"]["atr"], float)
-    assert isinstance(data["volatility"]["atr_pct"], float)
-    assert isinstance(data["volatility"]["text"], str) and data["volatility"]["text"]
-    assert set(data["levels"]) == {"support", "resistance"}
-    assert len(data["levels"]["support"]) >= 1
-    assert len(data["levels"]["resistance"]) >= 1
-    for level in data["levels"]["support"] + data["levels"]["resistance"]:
-        assert isinstance(level, float)
-    fib = data["fibonacci"]
-    assert set(fib) == {"direction", "high", "low", "levels"}
-    assert fib["direction"] in {"up", "down"}
-    assert set(fib["levels"]) == set(FIB_RATIOS)
-    for value in fib["levels"].values():
-        assert isinstance(value, float)
-    assert set(data["pivots"]) == PIVOT_KEYS
-    assert isinstance(data["fundamental_score"], int)
-    assert -10 <= data["fundamental_score"] <= 10
-    assert data["bias"] in {"tang", "giam", "trung_lap"}
-    assert set(data["scenarios"]) == {"bull", "bear"}
-    for side in ("bull", "bear"):
-        scenario = data["scenarios"][side]
-        assert set(scenario) == {"trigger", "target", "invalidation", "text"}
-        for key in ("trigger", "target", "invalidation"):
-            assert isinstance(scenario[key], float)
-        assert isinstance(scenario["text"], str) and scenario["text"]
-    assert data["scenarios"]["bull"]["trigger"] > data["scenarios"]["bull"]["invalidation"]
-    assert data["scenarios"]["bear"]["trigger"] < data["scenarios"]["bear"]["invalidation"]
-    words = data["summary_vi"].split()
-    assert 120 <= len(words) <= 250
-    assert "không phải khuyến nghị đầu tư" in data["disclaimer"]
-
-
-def test_analysis_linear_uptrend_is_tang(client):
-    bars = _linear_bars(120, start=2000.0, step=2.5)
-    response = client.post("/api/analysis", json={"timeframe": "H1", "bars": bars})
-    assert response.status_code == 200
-    data = response.json()
-    assert data["trend"]["H4"] == "tang", data["trend"]
-    assert data["trend"]["H1"] == "tang", data["trend"]
-    assert data["trend"]["M15"] == "khong_co", data["trend"]
-    assert data["bias"] == "tang"
-
-
-def test_analysis_downtrend_is_giam(client):
-    bars = _linear_bars(120, start=2400.0, step=-2.5)
-    response = client.post("/api/analysis", json={"timeframe": "H1", "bars": bars})
-    assert response.status_code == 200
-    data = response.json()
-    assert data["trend"]["H4"] == "giam", data["trend"]
-    assert data["trend"]["H1"] == "giam", data["trend"]
-    assert data["trend"]["M15"] == "khong_co", data["trend"]
-
-
-def test_analysis_bias_changes_with_fundamentals(client):
-    bars = _linear_bars(120, start=2000.0, step=2.5)
-    bull = client.post(
-        "/api/analysis",
-        json={"timeframe": "H1", "bars": bars, "fundamentals": BULL_FUNDAMENTALS},
-    ).json()
-    bear = client.post(
-        "/api/analysis",
-        json={"timeframe": "H1", "bars": bars, "fundamentals": BEAR_FUNDAMENTALS},
-    ).json()
-    assert bull["fundamental_score"] == 10
-    assert bear["fundamental_score"] == -8
-    assert bull["bias"] == "tang"
-    assert bear["bias"] == "trung_lap"
-    assert bull["bias"] != bear["bias"]
-
-
-def test_analysis_422_on_invalid_body(client):
-    bad_bodies = [
-        {"timeframe": "X1"},
-        {"timeframe": "h1"},
-        {"timeframe": None},
-        {"seed": -1},
-        {"seed": 2147483648},
-        {"bars": "khong phai danh sach"},
-        {"bars": []},
-        {"bars": [{"t": 1}]},
-        {"bars": [{"t": 1, "o": 2, "h": 1, "l": 0, "c": 1}]},
-        {"bars": [{"t": 1, "o": -2, "h": 1, "l": -3, "c": -1}]},
-        {"bars": _linear_bars(10)},
-        {"fundamentals": {"fed": "bom"}},
-        {"fundamentals": {"dxy": 1}},
-    ]
-    for body in bad_bodies:
-        response = client.post("/api/analysis", json=body)
-        assert response.status_code == 422, body
-
-
-def test_analysis_accepts_min_and_max_bar_limits(client):
-    assert client.post("/api/analysis", json={"bars": _linear_bars(40)}).status_code == 200
-    assert client.post("/api/analysis", json={"bars": _linear_bars(2001)}).status_code == 422
-
-
-def test_analysis_deterministic_for_same_seed(client):
-    body = {"timeframe": "H1", "seed": 123}
-    first = client.post("/api/analysis", json=body).json()
-    second = client.post("/api/analysis", json=body).json()
-    assert first == second
-
-
-@pytest.mark.parametrize(
-    "seed",
-    [1, 7, 999, 424242],
-)
-@pytest.mark.parametrize(
-    "fundamentals",
-    [None, BULL_FUNDAMENTALS, BEAR_FUNDAMENTALS],
-)
-def test_analysis_summary_word_count_various_inputs(client, seed, fundamentals):
-    body = {"timeframe": "H1", "seed": seed}
-    if fundamentals is not None:
-        body["fundamentals"] = fundamentals
-    data = client.post("/api/analysis", json=body).json()
-    words = data["summary_vi"].split()
-    assert 120 <= len(words) <= 250
-
-
-def test_analysis_summary_word_count_minimal_bars(client):
-    data = client.post(
-        "/api/analysis", json={"timeframe": "M15", "bars": _flat_bars(40)}
-    ).json()
-    words = data["summary_vi"].split()
-    assert 120 <= len(words) <= 250
-
-
-def test_classify_trend_flat_series_is_di_ngang():
-    bars = _flat_bars(120)
-    assert analysis_service.classify_trend(bars) == "di_ngang"
-
-
-def test_classify_trend_short_series_is_di_ngang():
+def test_classify_trend_linear_and_flat():
+    assert analysis_service.classify_trend(_linear_bars(120)) == "tang"
+    assert analysis_service.classify_trend(_linear_bars(120, step=-2.5)) == "giam"
+    assert analysis_service.classify_trend(_flat_bars(120)) == "di_ngang"
     assert analysis_service.classify_trend(_linear_bars(15)) == "di_ngang"
 
 
@@ -241,15 +424,21 @@ def test_aggregate_hand_computed():
     assert result[0] == {"t": 0, "o": 1.0, "h": 3.0, "l": 0.5, "c": 2.5, "v": 30.0}
     assert result[1] == {"t": 2, "o": 2.5, "h": 2.6, "l": 1.8, "c": 1.9, "v": 70.0}
     assert analysis_service.aggregate(candles, 0) == candles
-    assert analysis_service.aggregate(candles, 4)[0]["h"] == 3.0
 
 
 def test_score_fundamentals_ranges():
     assert analysis_service.score_fundamentals(BULL_FUNDAMENTALS)[0] == 10
     assert analysis_service.score_fundamentals(BEAR_FUNDAMENTALS)[0] == -8
     assert analysis_service.score_fundamentals(None)[0] == 0
-    score, supportive, pressure = analysis_service.score_fundamentals({"dxy": "down"})
-    assert score == 2 and supportive and not pressure
+
+
+def test_combine_bias_skips_khong_co():
+    all_missing = {"H4": "khong_co", "H1": "khong_co", "M15": "khong_co"}
+    assert analysis_service.combine_bias(all_missing, 0) == "trung_lap"
+    assert analysis_service.combine_bias(all_missing, 10) == "tang"
+    assert (
+        analysis_service.combine_bias({"H4": "tang", "H1": "tang", "M15": "khong_co"}, 0) == "tang"
+    )
 
 
 def test_multi_timeframe_smaller_tf_without_lower_data_is_none():
@@ -258,15 +447,6 @@ def test_multi_timeframe_smaller_tf_without_lower_data_is_none():
     assert set(result) == {"H4", "H1", "M15"}
     assert result["H4"] and result["H1"]
     assert result["M15"] is None
-    full = analysis_service.multi_timeframe("M15", candles)
-    assert all(full[key] for key in ("H4", "H1", "M15"))
-
-
-def test_multi_timeframe_uses_lower_data_when_given():
-    candles = _linear_bars(120)
-    lower_m15 = _linear_bars(120, t0=0)
-    result = analysis_service.multi_timeframe("H1", candles, {"M15": lower_m15})
-    assert result["M15"] == lower_m15
 
 
 def test_load_lower_timeframes_truncates_to_last_time(tmp_path, monkeypatch):
@@ -282,161 +462,36 @@ def test_load_lower_timeframes_truncates_to_last_time(tmp_path, monkeypatch):
     times = [bar["t"] for bar in lower["M15"]]
     assert len(times) == 21
     assert max(times) <= base + 20 * 900
-    assert analysis_service.load_lower_timeframes("M15", base + 59 * 900) == {}
     market_data.clear_cache()
 
 
-def test_combine_bias_skips_khong_co():
-    all_missing = {"H4": "khong_co", "H1": "khong_co", "M15": "khong_co"}
-    assert analysis_service.combine_bias(all_missing, 0) == "trung_lap"
-    assert analysis_service.combine_bias(all_missing, 10) == "tang"
-    assert analysis_service.combine_bias(all_missing, -10) == "giam"
-    assert (
-        analysis_service.combine_bias(
-            {"H4": "tang", "H1": "tang", "M15": "khong_co"}, 0
-        )
-        == "tang"
-    )
-    assert (
-        analysis_service.combine_bias(
-            {"H4": "giam", "H1": "giam", "M15": "khong_co"}, -4
-        )
-        == "giam"
-    )
-
-
-def test_analysis_sim_h1_marks_smaller_tf_khong_co(client):
-    data = client.post("/api/analysis", json={"timeframe": "H1", "seed": 11}).json()
-    assert data["trend"]["M15"] == "khong_co"
-    for value in (data["trend"]["H4"], data["trend"]["H1"]):
-        assert value in TREND_VALUES
-    assert "M15 chưa có dữ liệu riêng" in data["summary_vi"]
-    assert "không phải khuyến nghị đầu tư" in data["disclaimer"]
-
-
-def test_analysis_sim_smallest_timeframe_has_full_multi_tf(client):
-    data = client.post("/api/analysis", json={"timeframe": "M15", "seed": 3}).json()
-    assert "khong_co" not in data["trend"].values()
-    for value in data["trend"].values():
-        assert value in TREND_VALUES
-
-
-def test_analysis_sim_d1_all_smaller_tfs_khong_co(client):
-    data = client.post("/api/analysis", json={"timeframe": "D1", "seed": 3}).json()
-    assert set(data["trend"].values()) == {"khong_co"}
-    assert "Chưa có dữ liệu đa khung" in data["summary_vi"]
-    assert data["bias"] in {"tang", "giam", "trung_lap"}
-
-
-def test_analysis_user_bars_with_source_real_still_khong_co(client):
-    bars = _linear_bars(120)
-    data = client.post(
-        "/api/analysis", json={"timeframe": "H1", "bars": bars, "source": "real"}
-    ).json()
-    assert data["trend"]["M15"] == "khong_co"
-    assert data["trend"]["H4"] == "tang"
-    assert data["trend"]["H1"] == "tang"
-
-
-def _rising_csv_lines(count, step_seconds, start_t, start_price, step_price):
-    lines = ["time,open,high,low,close,volume"]
-    for i in range(count):
-        c = round(start_price + step_price * i, 4)
-        o = round(start_price + step_price * (i - 1), 4) if i > 0 else start_price
-        lines.append(
-            f"{start_t + i * step_seconds},{o},{round(max(o, c) + 0.5, 4)},"
-            f"{round(min(o, c) - 0.5, 4)},{c},100"
-        )
-    return lines
-
-
-def test_api_analysis_real_loads_each_smaller_timeframe_csv(tmp_path, monkeypatch, client):
-    base = 1735689600
-    last_h1_t = base + 199 * 3600
-    h1_lines = _rising_csv_lines(200, 3600, base, 2000.0, 1.0)
-    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(h1_lines) + "\n", encoding="utf-8")
-    m15_lines = _rising_csv_lines(797, 900, base, 2000.0, 0.25)
-    o = 2199.0
-    for i in range(120):
-        c = round(o - 1.0, 4)
-        t = last_h1_t + (i + 1) * 900
-        m15_lines.append(f"{t},{o},{round(o + 0.5, 4)},{round(c - 0.5, 4)},{c},100")
-        o = c
-    (tmp_path / "XAUUSD_M15.csv").write_text("\n".join(m15_lines) + "\n", encoding="utf-8")
-    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
-    market_data.clear_cache()
-    data = client.post(
-        "/api/analysis", json={"timeframe": "H1", "seed": 1, "source": "real"}
-    ).json()
-    assert data["trend"]["H1"] == "tang"
-    assert data["trend"]["H4"] == "tang"
-    assert data["trend"]["M15"] == "tang"
-    market_data.clear_cache()
-
-
-def test_api_analysis_real_d1_uses_csv_for_all_lower_timeframes(
-    tmp_path, monkeypatch, client
-):
-    base = 1735689600
-    last_d1_t = base + 44 * 86400
-    d1_lines = _rising_csv_lines(45, 86400, base, 2000.0, 2.0)
-    (tmp_path / "XAUUSD_D1.csv").write_text("\n".join(d1_lines) + "\n", encoding="utf-8")
-    for tf, seconds in (("H4", 14400), ("H1", 3600), ("M15", 900)):
-        lines = ["time,open,high,low,close,volume"]
-        for k in range(49, -1, -1):
-            i = 49 - k
-            t = last_d1_t - k * seconds
-            c = round(2000.0 + 0.5 * i, 4)
-            o = round(2000.0 + 0.5 * (i - 1), 4) if i > 0 else 2000.0
-            lines.append(f"{t},{o},{round(c + 0.5, 4)},{round(o - 0.5, 4)},{c},100")
-        (tmp_path / f"XAUUSD_{tf}.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
-    market_data.clear_cache()
-    data = client.post(
-        "/api/analysis", json={"timeframe": "D1", "seed": 2, "source": "real"}
-    ).json()
-    assert data["trend"]["H4"] == "tang"
-    assert data["trend"]["H1"] == "tang"
-    assert data["trend"]["M15"] == "tang"
-    market_data.clear_cache()
-
-
-def test_api_analysis_real_missing_lower_csv_is_khong_co(tmp_path, monkeypatch, client):
-    base = 1735689600
-    lines = _rising_csv_lines(60, 3600, base, 2000.0, 1.0)
-    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
-    market_data.clear_cache()
-    data = client.post(
-        "/api/analysis", json={"timeframe": "H1", "seed": 4, "source": "real"}
-    ).json()
-    assert data["trend"]["M15"] == "khong_co"
-    assert data["trend"]["H4"] in TREND_VALUES
-    assert data["trend"]["H1"] in TREND_VALUES
-    assert "M15 chưa có dữ liệu riêng" in data["summary_vi"]
-    market_data.clear_cache()
-
-
-def test_analysis_frontend_payload_real_h1_has_real_m15_trend(
-    tmp_path, monkeypatch, client
-):
-    base = 1735689600
-    h1_lines = _rising_csv_lines(200, 3600, base, 2000.0, 1.0)
-    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(h1_lines) + "\n", encoding="utf-8")
-    m15_lines = _rising_csv_lines(797, 900, base, 2600.0, -0.5)
-    (tmp_path / "XAUUSD_M15.csv").write_text("\n".join(m15_lines) + "\n", encoding="utf-8")
-    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
-    market_data.clear_cache()
-    payload = {
-        "timeframe": "H1",
-        "seed": 5,
-        "source": "real",
-        "fundamentals": BULL_FUNDAMENTALS,
+def test_macro_auto_flat_and_old_fed_change(tmp_path, monkeypatch):
+    macro = {
+        "DFII10": [["2024-01-01", 2.0], ["2024-01-02", 2.02]],  # đổi 0,02 -> phẳng
+        "DTWEXBGS": [["2024-01-01", 105.0], ["2024-01-02", 105.3]],
+        "DFEDTARU": [["2023-01-05", 4.5], ["2023-01-06", 4.75]],  # đổi từ rất lâu
     }
-    data = client.post("/api/analysis", json=payload).json()
-    assert data["trend"]["H1"] == "tang"
-    assert data["trend"]["H4"] == "tang"
-    assert data["trend"]["M15"] == "giam", (
-        "M15 phải lấy từ CSV thật (đang giảm), không phải 'khong_co' hay gộp từ H1"
-    )
+    (tmp_path / "macro.json").write_text(json.dumps(macro), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
+    macro_auto = analysis_service.build_macro_auto("2024-01-05")
+    assert macro_auto["real_yield"]["dir"] == "flat"
+    assert macro_auto["dxy"]["dir"] == "flat"
+    assert macro_auto["fed"]["dir"] == "neutral"
+    market_data.clear_cache()
+
+
+def test_fundamentals_from_macro_maps_dirs():
+    macro_auto = {
+        "real_yield": {"dir": "down"},
+        "dxy": {"dir": "up"},
+        "fed": {"dir": "dovish"},
+    }
+    fundamentals = analysis_service.fundamentals_from_macro(macro_auto)
+    assert fundamentals == {
+        "real_yield": "down",
+        "dxy": "up",
+        "fed": "dovish",
+        "geopolitics": "normal",
+        "cb_buying": "normal",
+    }

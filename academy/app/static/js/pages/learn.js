@@ -38,6 +38,26 @@ function lessonIds(chapter) {
   return (Array.isArray(chapter.lessons) ? chapter.lessons : []).map((l) => l.id);
 }
 
+function renderSources(sources) {
+  if (!Array.isArray(sources)) return '';
+  const items = sources
+    .filter((s) => s && typeof s.title === 'string' && s.title && typeof s.url === 'string' && s.url)
+    .map((s) => {
+      const href = escapeHtml(s.url);
+      const link = s.url.startsWith('#/')
+        ? `<a href="${href}">${escapeHtml(s.title)}</a>`
+        : `<a href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.title)}</a>`;
+      return `<li>${link}</li>`;
+    })
+    .join('');
+  if (!items) return '';
+  return `
+      <aside class="lesson-sources" aria-label="Nguồn tham khảo">
+        <h2>Nguồn</h2>
+        <ul>${items}</ul>
+      </aside>`;
+}
+
 function chapterDoneCount(chapter, progress) {
   return lessonIds(chapter).filter((id) => progress[id] === true).length;
 }
@@ -173,6 +193,8 @@ function renderLesson(root, mod, lessonId) {
       </aside>`
           : ''
       }
+      ${renderSources(lesson.sources)}
+      <p class="small muted lesson-num-note">Số trong ví dụ được làm tròn cho dễ tính, không phải giá hiện tại.</p>
       <div class="lesson-actions">
         <button type="button" id="btn-done" class="btn ${done ? '' : 'primary'}">
           ${done ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học'}

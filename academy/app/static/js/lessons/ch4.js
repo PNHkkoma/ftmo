@@ -28,20 +28,25 @@ export default {
 <h3>Đọc lịch sử bằng ví dụ số</h3>
 <ul>
   <li><strong>2020:</strong> TIPS 10 năm âm sâu quanh −1% → vàng vượt 2.000 USD/oz lần đầu tiên.</li>
-  <li><strong>2022–2023:</strong> Fed tăng lãi mạnh, TIPS lên ~+1,5–2,5% → vàng bị ghim trong vùng rộng ~1.620–2.050 USD/oz, đi ngang dài dù lạm phát rất cao.</li>
-  <li><strong>2024–2025:</strong> TIPS vẫn quanh 2% nhưng vàng lập các đỉnh mới — vì có lực mua khác (ngân hàng trung ương, ETF) bù lại. Quy tắc bị "phá" một phần.</li>
+  <li><strong>2022–2023:</strong> Fed tăng lãi mạnh, TIPS lên ~+1,5–2,5% → vàng dao động trong vùng rộng khoảng 1.615–2.145 USD/oz, đi ngang dài dù lạm phát rất cao.</li>
+  <li><strong>2024–2025:</strong> TIPS vẫn quanh 2% nhưng vàng lập các đỉnh mới — nhờ lực mua khác bù lại: năm 2024 chủ yếu là ngân hàng trung ương (trên 1.000 tấn), năm 2025 thêm ETF (801 tấn). Quy tắc bị "phá" một phần.</li>
+  <li><strong>2026:</strong> lợi suất thực tăng từ khoảng 1,7% lên gần 3% và vàng giảm mạnh từ đỉnh — quan hệ ngược chiều quay lại rõ rệt.</li>
 </ul>
 
 <h3>Cách dùng đúng</h3>
 <p>Theo dõi <strong>xu hướng</strong> của TIPS 10 năm theo tuần/tháng, đừng phản ứng với từng ngày: tương quan vàng – TIPS là nghịch "theo khuynh hướng", độ mạnh dao động theo giai đoạn. Đừng coi nó là phép tính chính xác từng điểm.</p>
 
-<p><em>Cảnh báo:</em> giai đoạn 2022–2025 cho thấy quan hệ lãi suất thực – vàng có thể yếu đi kéo dài. Nếu chỉ nhìn TIPS mà bỏ qua dòng tiền ngân hàng trung ương và ETF (hai bài sau), bạn sẽ đọc sai thị trường. Mọi con số trong bài là minh họa, không phải dự báo.</p>
+<p><em>Cảnh báo:</em> giai đoạn 2022–2025 cho thấy quan hệ lãi suất thực – vàng có thể yếu đi kéo dài; nhưng năm 2026, khi lợi suất thực tăng mạnh, quan hệ nghịch chiều đã quay lại rõ ràng. Nếu chỉ nhìn TIPS mà bỏ qua dòng tiền ngân hàng trung ương và ETF (hai bài sau), bạn sẽ đọc sai thị trường. Mọi con số trong bài là minh họa, không phải dự báo.</p>
       `,
       keyPoints: [
         'Vàng không trả lãi, nên lãi suất thực (danh nghĩa − lạm phát kỳ vọng) là thước đo chi phí cơ hội quan trọng nhất của việc giữ vàng.',
         'Lợi suất TIPS 10 năm (chuỗi DFII10 của Fed) là cách đo lãi suất thực chuẩn: tăng → áp lực giảm vàng; giảm/âm → hỗ trợ vàng.',
-        'Ví dụ: TIPS âm sâu năm 2020 đi cùng vàng vượt 2.000 USD/oz; TIPS ~2% năm 2022–2023 ghim vàng đi ngang dài.',
-        'Quan hệ là nghịch theo khuynh hướng, không phải từng ngày; từ 2022 nó yếu đi vì dòng tiền ngân hàng trung ương và ETF.',
+        'Ví dụ: TIPS âm sâu năm 2020 đi cùng vàng vượt 2.000 USD/oz; TIPS ~2% năm 2022–2023 đi cùng vàng dao động khoảng 1.615–2.145 USD/oz.',
+        'Năm 2026 lợi suất thực tăng từ khoảng 1,7% lên gần 3% và vàng giảm mạnh từ đỉnh — quan hệ nghịch chiều quay lại rõ rệt.',
+        'Quan hệ là nghịch theo khuynh hướng, không phải từng ngày; giai đoạn 2022–2025 nó yếu đi vì dòng tiền ngân hàng trung ương và ETF.',
+      ],
+      sources: [
+        { title: 'Lợi suất TIPS 10 năm (chuỗi DFII10) – FRED', url: 'https://fred.stlouisfed.org/series/DFII10' },
       ],
     },
     {
@@ -59,7 +64,7 @@ export default {
   <li><strong>Hawkish (cứng rắn):</strong> nghiêng giữ hoặc tăng lãi để chống lạm phát → USD mạnh, áp lực giảm lên vàng.</li>
   <li><strong>Dovish (mềm mỏng):</strong> nghiêng cắt lãi hoặc nới lỏng, lo việc làm → lãi suất thực giảm, hỗ trợ vàng.</li>
 </ul>
-<p>Giọng điệu quan trọng không kém con số. Cùng cắt 0,25 điểm %, một lần kèm cảnh báo "sẽ chậm tay lại" có thể khiến vàng giảm thay vì tăng.</p>
+<p>Giọng điệu quan trọng không kém con số. Cùng cắt 0,25 điểm %, một lần kèm cảnh báo "sẽ chậm tay lại" có thể khiến vàng giảm thay vì tăng. Mức lãi suất cũng thay đổi theo chu kỳ: Fed đã giảm còn 3,50–3,75% cuối năm 2025, rồi tháng 12/2026 tăng lãi suất trở lại lên 4,00–4,25%.</p>
 
 <h3>Dot plot là gì?</h3>
 <p>Bốn lần mỗi năm (kèm các kỳ họp tháng 3, 6, 9, 12), FOMC công bố <strong>Dự báo Kinh tế (SEP)</strong>, trong đó có <strong>dot plot</strong>: mỗi chấm là dự báo lãi suất cuối năm của một thành viên. Trung vị (median) của các chấm là con số thị trường đọc kỹ nhất.</p>
@@ -78,7 +83,12 @@ export default {
         'FOMC họp 8 lần/năm, quyết định mục tiêu lãi suất funds rate (nêu dạng khoảng); công bố 14:00 giờ Mỹ (01:00 sáng mùa hè hoặc 02:00 sáng mùa đông hôm sau giờ Việt Nam) và 30 phút sau đó chủ tịch Fed họp báo.',
         'Hawkish = giữ/tăng lãi → USD mạnh, áp lực giảm vàng; dovish = cắt/nới lỏng → hỗ trợ vàng.',
         'Dot plot (trong SEP 4 lần/năm) là dự báo lãi suất của từng thành viên; median so với kỳ vọng thị trường quyết định phản ứng giá.',
+        'Lãi suất funds rate thay đổi theo chu kỳ: giảm còn 3,50–3,75% cuối 2025, rồi tăng trở lại lên 4,00–4,25% tháng 12/2026 — luôn kiểm tra mức mới nhất khi học.',
         'Giá phản ứng theo sự chênh lệch với kỳ vọng, không theo con số tuyệt đối; spread và trượt giá quanh FOMC rất nguy hiểm.',
+      ],
+      sources: [
+        { title: 'Quyết định và họp báo FOMC – Fed', url: 'https://www.federalreserve.gov/monetarypolicy/fomc.htm' },
+        { title: 'Lịch họp FOMC – Fed', url: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' },
       ],
     },
     {
@@ -89,7 +99,7 @@ export default {
 <p>Vàng được báo giá bằng USD. Vậy khi USD mạnh lên hay yếu đi so với các đồng tiền khác, giá vàng bằng USD tất yếu bị ảnh hưởng. Chỉ số đo "sức mạnh USD" được dùng nhiều nhất là <strong>DXY</strong> (US Dollar Index).</p>
 
 <h3>DXY là gì?</h3>
-<p>DXY so sánh USD với rổ 6 đồng tiền lớn, trọng số cố định từ 1973:</p>
+<p>DXY so sánh USD với rổ 6 đồng tiền lớn, thiết lập từ 1973; rổ gần như không đổi, chỉ được điều chỉnh một lần khi đồng euro ra đời năm 1999:</p>
 <table>
   <tr><th>Đồng tiền</th><th>Trọng số</th></tr>
   <tr><td>EUR</td><td>57,6%</td></tr>
@@ -121,10 +131,13 @@ export default {
 <p><em>Cảnh báo:</em> hệ số tương quan vàng–DXY dao động mạnh theo giai đoạn (từ gần 0 đến dưới −0,6). DXY là chỉ báo ngữ cảnh, không phải tín hiệu giao dịch.</p>
       `,
       keyPoints: [
-        'DXY đo USD so với rổ 6 đồng tiền (EUR chiếm 57,6%), phản ánh chủ yếu chênh lệch Mỹ – khu vực đồng euro.',
+        'DXY đo USD so với rổ 6 đồng tiền (EUR chiếm 57,6%); rổ gần như cố định, chỉ điều chỉnh một lần khi euro ra đời năm 1999.',
         'Vàng định giá bằng USD nên theo khuynh hướng nghịch DXY: DXY giảm kéo dài là gió thuận cho vàng.',
         'Mốc minh họa: DXY ~114 tháng 9–10/2022 đi cùng vùng đáy vàng ~1.615 USD/oz.',
         'Quy tắc phá vỡ trong khủng hoảng thanh khoản (2008, 3/2020): DXY và vàng có thể cùng tăng vọt; đừng dùng DXY làm tín hiệu duy nhất.',
+      ],
+      sources: [
+        { title: 'Tài liệu chỉ số USDX – ICE', url: 'https://www.ice.com/publicdocs/ICE_USDX_Brochure.pdf' },
       ],
     },
     {
@@ -138,7 +151,7 @@ export default {
 <p>CPI do Cục Thống kê Lao động Mỹ (BLS) công bố khoảng giữa mỗi tháng, lúc 8:30 sáng giờ Mỹ. Thị trường so sánh mức tăng so tháng trước (m/m) và so cùng kỳ năm trước (y/y). Vì thực phẩm – năng lượng biến động ồn ào, mọi người còn chú ý <strong>Core CPI</strong> (đã trừ hai mục này). CPI là một trong những tin "chấn động" nhất lịch kinh tế: công bố một lần, cùng lúc, cho cả thế giới.</p>
 
 <h3>PCE: chuẩn mà Fed dùng</h3>
-<p><strong>PCE</strong> (chỉ số chi tiêu tiêu dùng cá nhân) do Cục Phân tích Kinh tế (BEA) công bố cuối tháng kèm báo cáo thu nhập – chi tiêu, có tính cả việc người tiêu dùng thay thế hàng hóa khi giá đổi — phản ánh chi tiêu thực tế hơn CPI. <strong>Core PCE</strong> là chỉ số lạm phát Fed dùng làm chuẩn cho mục tiêu 2%. Vì thế CPI dẫn dắt kỳ vọng trước, PCE "chốt đơn" hướng chính sách sau.</p>
+<p><strong>PCE</strong> (chỉ số chi tiêu tiêu dùng cá nhân) do Cục Phân tích Kinh tế (BEA) công bố cuối tháng kèm báo cáo thu nhập – chi tiêu, có tính cả việc người tiêu dùng thay thế hàng hóa khi giá đổi — phản ánh chi tiêu thực tế hơn CPI. <strong>PCE tổng thể</strong> là chỉ số Fed dùng làm chuẩn cho mục tiêu lạm phát 2%; còn <strong>Core PCE</strong> (đã bỏ thực phẩm và năng lượng) là thước đo Fed theo dõi sát để đọc xu hướng nền của lạm phát. Vì thế CPI dẫn dắt kỳ vọng trước, PCE "chốt đơn" hướng chính sách sau.</p>
 
 <h3>Đọc tin theo sự bất ngờ</h3>
 <p>Giá phản ứng với <strong>chênh lệch giữa thực tế và kỳ vọng (consensus)</strong>, không phải với con số tuyệt đối:</p>
@@ -155,13 +168,18 @@ export default {
   <li>Sau 15–30 phút, đọc lại các ghi chú phân tích: đợt phản ứng đầu thường bị "sửa" khi thị trường tiêu hóa chi tiết (xem bài lịch kinh tế).</li>
 </ul>
 
-<p><em>Cảnh báo:</em> tin CPI có thể dịch chuyển giá vàng 1–2% trong vài phút, dễ vượt qua cả mức SL do spread giãn và trượt giá. Người mới nên quan sát, không nên giao dịch ngay trong phút công bố.</p>
+<p><em>Cảnh báo:</em> qua 49 lần công bố CPI từ tháng 9/2022, nến 15 phút đầu có biên điển hình khoảng 0,7% giá, và cứ 10 lần thì có 1 lần vượt 1,35% — cộng thêm spread giãn và trượt giá, mức SL rất dễ bị khớp lệch trong vài phút. Người mới nên quan sát, không nên giao dịch ngay trong phút công bố.</p>
       `,
       keyPoints: [
         'CPI (BLS, giữa tháng) là tin lạm phát chấn động nhất; Core CPI trừ thực phẩm – năng lượng được chú ý nhất.',
-        'Core PCE (BEA, cuối tháng) là chuẩn lạm phát của Fed với mục tiêu 2%; CPI dẫn dắt kỳ vọng, PCE chốt hướng chính sách.',
-        'Giá phản ứng theo sự bất ngờ so với consensus, không phải con số tuyệt đối; CPI nóng hơn kỳ vọng thường kéo vàng giảm ngay.',
+        'Mục tiêu lạm phát 2% của Fed đo bằng PCE tổng thể (BEA, cuối tháng); Core PCE (bỏ thực phẩm – năng lượng) là thước đo Fed theo dõi sát để đọc xu hướng nền.',
+        'Giá phản ứng theo sự bất ngờ so với consensus, không phải con số tuyệt đối; nến 15 phút đầu sau CPI có biên điển hình ~0,7% giá (49 lần từ 9/2022).',
         'Lạm phát do chi phí/năng lượng không tự động tốt cho vàng — lãi suất thực sau cùng mới quyết định.',
+      ],
+      sources: [
+        { title: 'Chỉ số giá tiêu dùng CPI – BLS', url: 'https://www.bls.gov/cpi/' },
+        { title: 'Chỉ số giá PCE – BEA', url: 'https://www.bea.gov/data/personal-consumption-expenditures-price-index' },
+        { title: 'Lạm phát PCE – Fed', url: 'https://www.federalreserve.gov/economy-at-a-glance-inflation-pce.htm' },
       ],
     },
     {
@@ -169,7 +187,7 @@ export default {
       title: 'NFP và thị trường lao động Mỹ',
       minutes: 10,
       body: `
-<p>Trong lịch kinh tế, không tin nào khiến vàng "nhảy" đều đặn hơn <strong>NFP</strong> — báo cáo việc làm phi nông nghiệp của Mỹ, công bố 8:30 sáng giờ Mỹ (19:30 giờ Việt Nam mùa hè hoặc 20:30 mùa đông), vào <strong>thứ Sáu đầu tiên của mỗi tháng</strong>.</p>
+<p>Trong lịch kinh tế, ít tin nào được thị trường chú ý bằng <strong>NFP</strong> — báo cáo việc làm phi nông nghiệp của Mỹ, công bố 8:30 sáng giờ Mỹ (19:30 giờ Việt Nam mùa hè hoặc 20:30 mùa đông), thường vào <strong>thứ Sáu đầu tiên của mỗi tháng</strong>. Qua 48 lần công bố từ tháng 9/2022, nến 15 phút đầu sau NFP có biên điển hình khoảng 0,8% giá — lớn hơn CPI (0,7%) và FOMC (0,6%).</p>
 
 <h3>Báo cáo NFP có gì?</h3>
 <ul>
@@ -188,7 +206,7 @@ export default {
 <p>Chú ý hiện tượng <strong>"tốt tin = tin xấu"</strong>: khi thị trường chỉ lo Fed thắt chặt quá tay, số việc làm quá đẹp lại làm vàng bật (kỳ vọng nới lỏng sớm); khi thị trường lo suy thoái, NFP yếu vẫn hỗ trợ vàng. Hãy xác định trước tin rằng thị trường đang "lo cái gì".</p>
 
 <h3>Đặc sản NFP: đợt 1 – đợt 2</h3>
-<p>Vài giây sau công bố, giá lao đi hàng chục USD trong spread cực rộng; 15–45 phút sau, khi trader đọc chi tiết và các ngân hàng công bố ghi chú, giá thường đảo chiều hoặc chạy đợt hai rõ ràng hơn. Ví dụ minh họa: tin ra khi giá 2.650 → rơi nhanh về 2.632 trong 90 giây → 30 phút sau quay về 2.658 và đi tiếp theo hướng đó. Ai vào lệnh đợt đầu theo "cảm giác" rất dễ bị trượt giá và quét SL ở cả hai chiều.</p>
+<p>Vài giây sau công bố, giá lao đi mạnh trong spread cực rộng. 15–45 phút sau, khi trader đọc chi tiết và các ngân hàng công bố ghi chú, giá có xu hướng đi đợt hai: 62% số lần, 45 phút tiếp theo giá đi ngược hướng nến đầu. Ví dụ minh họa: tin ra khi giá 2.650 → rơi nhanh về 2.632 trong 90 giây → 30 phút sau quay về 2.658 và đi tiếp theo hướng đó. Ai vào lệnh đợt đầu theo "cảm giác" rất dễ bị trượt giá và quét SL ở cả hai chiều.</p>
 
 <h3>Thực hành an toàn</h3>
 <ul>
@@ -200,21 +218,24 @@ export default {
 <p><em>Cảnh báo:</em> NFP là một trong những khung giờ trượt giá và spread giãn tệ nhất. Không có chiến lược nào "luôn thắng" quanh NFP; giao dịch quanh tin phải đi kèm kỷ luật quản lý vị thế chặt chẽ.</p>
       `,
       keyPoints: [
-        'NFP công bố thứ Sáu đầu tháng lúc 8:30 giờ Mỹ: số việc làm mới, tỷ lệ thất nghiệp, tăng lương AHE và điều chỉnh số cũ.',
+        'NFP thường công bố thứ Sáu đầu tiên của tháng lúc 8:30 giờ Mỹ: số việc làm mới, tỷ lệ thất nghiệp, tăng lương AHE và điều chỉnh số cũ.',
         'NFP nóng hơn kỳ vọng → kỳ vọng lãi cao kéo dài → USD mạnh, áp lực giảm vàng; NFP yếu → kỳ vọng cắt lãi → hỗ trợ vàng.',
         'Hiện tượng "tốt tin = tin xấu" xảy ra — xác định trước thị trường đang lo suy thoái hay lo lạm phát.',
-        'Đợt phản ứng đầu thường bị sửa; chờ đợt 2 sau 15–30 phút, mọi lệnh giữ qua tin phải có SL và quy mô nhỏ.',
+        'Biên nến 15 phút đầu sau NFP điển hình ~0,8% giá, và 62% số lần giá đi ngược hướng nến đầu trong 45 phút sau; chờ đợt 2, mọi lệnh giữ qua tin phải có SL.',
+      ],
+      sources: [
+        { title: 'Việc làm Mỹ – Cục Thống kê Lao động (BLS)', url: 'https://www.bls.gov/ces/' },
       ],
     },
     {
       id: 'ch4-l6',
-      title: 'Ngân hàng trung ương mua vàng: dòng tiền "vô điều kiện"',
+      title: 'Ngân hàng trung ương mua vàng: dòng tiền lớn và bền bỉ',
       minutes: 9,
       body: `
-<p>Từ 2010, các ngân hàng trung ương thế giới đảo chiều từ <strong>bán ròng</strong> sang <strong>mua ròng</strong> vàng — và từ 2022, mức mua đạt kỷ lục trên 1.000 tấn/năm nhiều năm liền. Đây là dòng tiền lớn nhất, bền bỉ nhất và khó thấy nhất trên biểu đồ.</p>
+<p>Từ 2010, các ngân hàng trung ương thế giới đảo chiều từ <strong>bán ròng</strong> sang <strong>mua ròng</strong> vàng — và giai đoạn 2022–2024, mức mua đạt kỷ lục trên 1.000 tấn mỗi năm. Đây là một trong những dòng tiền lớn và bền bỉ, đồng thời khó thấy nhất trên biểu đồ.</p>
 
 <h3>Quy mô của dòng tiền</h3>
-<p>Theo Hội đồng Vàng Thế giới (World Gold Council — WGC), nhu cầu mua ròng của ngân hàng trung ương đạt khoảng <strong>1.082 tấn năm 2022</strong> và ~1.037 tấn năm 2023, năm 2024 tiếp tục trên 1.000 tấn. So với sản lượng khai thác mới toàn cầu ~3.000–3.600 tấn/năm, dòng này chiếm gần một phần tư đến một phần ba nguồn cung mới. Người mua nổi bật: Trung Quốc (PBoC công bố tăng dự trữ liên tiếp nhiều tháng), Ba Lan, Thổ Nhĩ Kỳ, Ấn Độ, Singapore… và nhiều nước mua thêm nhưng không công bố ngay.</p>
+<p>Theo Hội đồng Vàng Thế giới (World Gold Council — WGC), ngân hàng trung ương mua ròng trên 1.000 tấn mỗi năm trong ba năm 2022–2024, còn 863 tấn năm 2025 và 675 tấn trong chín tháng đầu 2026. So với sản lượng khai thác mới toàn cầu khoảng 3.650–3.670 tấn/năm, dòng này chiếm gần một phần tư tới gần một phần ba nguồn cung mới. Người mua nổi bật: Trung Quốc (PBoC công bố tăng dự trữ liên tiếp nhiều tháng), Ba Lan, Thổ Nhĩ Kỳ, Ấn Độ, Singapore… và nhiều nước mua thêm nhưng không công bố ngay.</p>
 
 <h3>Vì sao họ mua?</h3>
 <ul>
@@ -225,8 +246,8 @@ export default {
 </ul>
 
 <h3>Vì sao dòng này quan trọng với bạn?</h3>
-<p>Mua của ngân hàng trung ương là <em>dài hạn, kỷ luật, không quan tâm giá</em> — họ không dùng biểu đồ, không đặt SL. Dòng tiền này tạo nền hỗ trợ từ phía dưới và là lý do chính khiến quan hệ lãi suất thực – vàng yếu đi từ 2022: khi TIPS ở ~2%, vàng vẫn tăng vì có "người mua vô điều kiện".</p>
-<p>Ví dụ quy mô: 1.000 tấn ≈ 32,15 triệu oz; tính theo giá 2.650 USD/oz, tương đương dòng mua ròng ~85 tỷ USD/năm — vượt xa bất kỳ dòng ETF nào mua trong một năm (xem bài sau).</p>
+<p>Mua của ngân hàng trung ương là <em>dài hạn, kỷ luật</em>; họ không dùng biểu đồ, không đặt SL, và ít nhạy với giá ngắn hạn. Nhưng "vô điều kiện" chỉ là cách nói: khi giá quá cao, họ vẫn giảm mua. Dòng tiền này tạo nền hỗ trợ từ phía dưới và góp phần khiến quan hệ lãi suất thực – vàng yếu đi từ 2022: khi TIPS ở ~2%, vàng vẫn tăng nhờ lực mua nền này.</p>
+<p>Ví dụ quy mô: 1.000 tấn ≈ 32,15 triệu oz; tính theo giá 2.650 USD/oz, tương đương dòng mua ròng ~85 tỷ USD/năm. Dòng ETF cũng có lúc gần ngang tầm: năm 2025 ETF vàng hút ròng 801 tấn, gần bằng mức mua 863 tấn của ngân hàng trung ương (xem bài sau).</p>
 
 <h3>Cách theo dõi</h3>
 <ul>
@@ -238,10 +259,14 @@ export default {
 <p><em>Cảnh báo:</em> đây là yếu tố nền dài hạn, không phải tín hiệu thời điểm. Đừng "mua đuổi" vàng chỉ vì đọc tin ngân hàng trung ương mua nhiều — giá ngắn hạn vẫn có thể giảm mạnh vì lãi suất và dòng tiền ETF. Dữ liệu này có độ trễ vài tuần đến vài tháng.</p>
       `,
       keyPoints: [
-        'Từ 2022, ngân hàng trung ương mua kỷ lục trên 1.000 tấn/năm (WGC) — khoảng 25–30% nguồn cung khai thác mới.',
+        'Giai đoạn 2022–2024 ngân hàng trung ương mua trên 1.000 tấn/năm, 2025 còn 863 tấn và 675 tấn trong 9 tháng đầu 2026 (WGC) — một trong những dòng tiền lớn và bền bỉ.',
         'Động cơ: đa dạng hóa khỏi USD, phòng chế tài sau vụ Nga 2022, lo lạm phát, tăng niềm tin nội địa.',
-        'Dòng mua dài hạn, không quan tâm giá — nền hỗ trợ khiến quan hệ lãi suất thực – vàng yếu đi từ 2022.',
+        '"Vô điều kiện" chỉ là cách nói: họ ít nhạy với giá ngắn hạn nhưng vẫn giảm mua khi giá quá cao.',
         'Theo dõi Gold Demand Trends của WGC và dữ liệu IMF; đây là yếu tố nền, không phải tín hiệu mua bán từng ngày.',
+      ],
+      sources: [
+        { title: 'Nhu cầu ngân hàng trung ương 2025 – WGC', url: 'https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025/central-banks' },
+        { title: 'Gold Demand Trends quý 3/2026 – WGC', url: 'https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026' },
       ],
     },
     {
@@ -256,16 +281,17 @@ export default {
 
 <h3>Đọc lịch sử bằng số</h3>
 <ul>
-  <li><strong>2020:</strong> lãi suất về 0, ETF hút tiền kỷ lục — tổng nắm giữ ~3.900 tấn, vàng vượt 2.000 USD/oz lần đầu.</li>
+  <li><strong>2020:</strong> lãi suất về 0, ETF hút ròng kỷ lục 877 tấn, đưa tổng nắm giữ lên đỉnh khoảng 3.900 tấn — vàng vượt 2.000 USD/oz lần đầu.</li>
   <li><strong>2021–2022:</strong> Fed tăng lãi, lãi suất thực chuyển từ âm sang dương, nhà đầu tư phương Tây rút khỏi ETF hàng trăm tấn → vàng đi ngang/giảm dù ngân hàng trung ương mua mạnh. Đây là lý do hiện tượng "tin tốt nhưng giá không tăng" năm 2022.</li>
-  <li><strong>2024–2025:</strong> dòng ETF quay lại dương mạnh trong nhiều tháng liên tiếp, cộng hưởng với ngân hàng trung ương → đà tăng bền hơn.</li>
+  <li><strong>2024–2025:</strong> nửa cuối 2024 dòng ETF mới hồi, nhưng cả năm 2024 vẫn rút ròng nhẹ (khoảng 3–7 tấn); đến năm 2025 mới hút ròng mạnh 801 tấn, cùng chiều với ngân hàng trung ương → đà tăng bền hơn.</li>
+  <li><strong>Quý 3/2026:</strong> tổng nắm giữ ETF lập kỷ lục khoảng 4.256 tấn, nhưng giá vàng vẫn thấp hơn nhiều so với đỉnh tháng 1/2026 — dòng tiền là một mảnh ghép, không quyết định giá một mình.</li>
 </ul>
 
 <h3>Tính quy mô một cú chảy vào</h3>
 <p>Giả sử trong một tuần, tổng nắm giữ ETF tăng 500.000 oz (~15,5 tấn). Với giá 2.650 USD/oz, dòng mua tương đương <strong>500.000 × 2.650 = 1,325 tỷ USD</strong> trong tuần — đủ tạo xu hướng khi không có tin lớn. Ngược lại, một tháng rút 1 triệu oz là áp lực bán ~2,65 tỷ USD; không đợt tăng nào bền khi dòng này âm sâu kéo dài.</p>
 
 <h3>Ai là người trong quỹ?</h3>
-<p>Chủ yếu nhà đầu tư phương Tây (Mỹ, châu Âu): quỹ hưu trí, gia đình, quỹ đầu cơ. Họ quyết định dựa trên lãi suất thực, USD và định giá tương đối. Vì thế ETF thường <em>chạy ngược lại</em> với ngân hàng trung ương: khi TIPS tăng, ETF bị rút nhưng NHTW vẫn mua — hai lực triệt tiêu nhau, vàng đi ngang (2022); khi cả hai cùng mua (2024–2025), xu hướng mạnh và bền.</p>
+<p>Chủ yếu nhà đầu tư phương Tây (Mỹ, châu Âu): quỹ hưu trí, gia đình, quỹ đầu cơ. Họ quyết định dựa trên lãi suất thực, USD và định giá tương đối. Vì thế ETF thường <em>chạy ngược lại</em> với ngân hàng trung ương: khi TIPS tăng, ETF bị rút nhưng NHTW vẫn mua — hai lực triệt tiêu nhau, vàng đi ngang (2022); khi cả hai cùng mua (2025), xu hướng mạnh và bền.</p>
 
 <h3>Cách theo dõi</h3>
 <ul>
@@ -277,9 +303,13 @@ export default {
       `,
       keyPoints: [
         'ETF vàng nắm vàng vật chất; tiền vào → mua giao ngay (hỗ trợ giá), tiền rút → bán (áp lực giảm); holdings công bố hằng ngày.',
-        '2020 ETF hút tới ~3.900 tấn cùng vàng vượt 2.000 USD/oz; 2021–2022 rút hàng trăm tấn khiến vàng đi ngang dù NHTW mua mạnh.',
+        '2020 ETF hút ròng kỷ lục 877 tấn, đưa tổng nắm giữ lên đỉnh khoảng 3.900 tấn, cùng vàng vượt 2.000 USD/oz; 2021–2022 rút hàng trăm tấn khiến vàng đi ngang dù NHTW mua mạnh.',
         'Ví dụ quy mô: +500.000 oz/tuần tại giá 2.650 ≈ 1,325 tỷ USD mua ròng — đủ tạo xu hướng ngắn hạn.',
-        'ETF (nhạy lãi suất, phương Tây) và ngân hàng trung ương (vô điều kiện) là hai lực đối nhau; cùng chiều thì xu hướng mạnh.',
+        'ETF (nhạy lãi suất, phương Tây) và ngân hàng trung ương là hai lực khác nhau; cùng chiều (2025) thì xu hướng mạnh — nhưng kỷ lục nắm giữ ~4.256 tấn quý 3/2026 vẫn đi cùng giá thấp hơn nhiều đỉnh 1/2026.',
+      ],
+      sources: [
+        { title: 'Dòng tiền đầu tư quý 3/2026 – WGC', url: 'https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/investment' },
+        { title: 'Nắm giữ và dòng tiền ETF vàng – WGC', url: 'https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows' },
       ],
     },
     {
@@ -302,7 +332,7 @@ export default {
   <li><strong>Net long non-commercial ở cực trị cao</strong> (ví dụ 300.000+ hợp đồng khi trung bình vài năm chỉ ~180.000): đám đông lớn đã đặt cược tăng dày, phần "tiền mới" còn lại ít. Khi xu hướng lung lay, chính nhóm này bán ra có thể đẩy giá xuống nhanh — "chỗ leo" đã cạn.</li>
   <li><strong>Net long cực thấp hoặc net short:</strong> đầu cơ đã bán nặng; một tin tốt nhỏ cũng đủ khiến họ mua lại — mức sàn dễ bật.</li>
 </ul>
-<p>Ví dụ quy mô: 1 hợp đồng COMEX = 100 oz, nên net long 300.000 hợp đồng ≈ 30 triệu oz ≈ ~930 tấn vàng "giấy" do đầu cơ lớn nắm — lớn hơn sản lượng khai thác một tháng của toàn thế giới. Khi nhóm này rút 100.000 hợp đồng trong vài tuần, tương đương áp lực bán ~310 tấn — lý giải được những đợt giảm 5–10% mà không cần tin xấu.</p>
+<p>Ví dụ quy mô: 1 hợp đồng COMEX = 100 oz, nên net long 300.000 hợp đồng ≈ 30 triệu oz ≈ ~930 tấn vàng "giấy" do đầu cơ lớn nắm — tương đương khoảng ba tháng sản lượng khai thác toàn cầu. Khi nhóm này rút 100.000 hợp đồng trong vài tuần, tương đương áp lực bán ~310 tấn — lý giải được những đợt giảm 5–10% mà không cần tin xấu.</p>
 
 <h3>COT không phải tín hiệu thời điểm</h3>
 <p>Vị thế cực trị có thể <em>cực trị rất lâu</em> trước khi giá quay: khi xu hướng mạnh, quỹ đầu cơ vẫn có thể tăng tiếp vị thế. Hãy dùng COT như <strong>thước đo khí thế đám đông</strong>: cực trị là <em>điều kiện cần</em> cho đảo chiều, chưa đủ. Cần cộng thêm vĩ mô (bài 1–5), dòng tiền (bài 6–7) và kỹ thuật (chương 3) để ra quyết định.</p>
@@ -321,6 +351,9 @@ export default {
         '1 hợp đồng = 100 oz; 300.000 net long ≈ ~930 tấn; đợt rút 100.000 hợp đồng ≈ áp lực bán ~310 tấn.',
         'COT là thước đo khí thế, không phải tín hiệu thời điểm; vị thế cực trị có thể kéo dài rất lâu trước khi giá quay.',
       ],
+      sources: [
+        { title: 'Báo cáo COT – CFTC', url: 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm' },
+      ],
     },
     {
       id: 'ch4-l9',
@@ -337,8 +370,9 @@ export default {
 </ul>
 
 <h3>Đọc ví dụ số: Nga – Ukraine 2022</h3>
-<p>Trước ngày 24/2/2022, vàng giao quanh 1.900 USD/oz. Tin Nga tiến vào Ukraine, vàng bật nhanh lên gần <strong>2.070 USD/oz</strong> đầu tháng 3 — tăng ~9% trong ~1 tuần. Nhưng ngay sau đó, khi hoảng loạn hạ nhiệt và Fed chuẩn bị tăng lãi mạnh, vàng lùi về <strong>~1.890 USD/oz</strong> giữa tháng 3 — <em>thấp hơn cả mốc trước khi tin ra</em>. Bài học: phần "premium rủi ro" địa chính trị nổ nhanh rồi xả nhanh, nếu khủng hoảng không đổi được hướng chính sách tiền tệ.</p>
+<p>Trước ngày 24/2/2022, vàng giao quanh 1.900 USD/oz. Tin Nga tiến vào Ukraine, vàng bật nhanh lên gần <strong>2.070 USD/oz</strong> đầu tháng 3 — tăng khoảng 9% trong chưa đầy hai tuần. Nhưng ngay sau đó, khi hoảng loạn hạ nhiệt và Fed chuẩn bị tăng lãi mạnh, vàng lùi về <strong>khoảng 1.895 USD ngày 16/3</strong> — <em>thấp hơn cả mốc trước khi tin ra</em>. Bài học: phần "premium rủi ro" địa chính trị nổ nhanh rồi xả nhanh, nếu khủng hoảng không đổi được hướng chính sách tiền tệ.</p>
 <p>Đợt căng thẳng Trung Đông 2023–2024 cho thấy quy luật tương tự ở quy mô nhỏ: mỗi cú leo căng thẳng đẩy vàng bật vài chục USD trong vài ngày, rồi phần lớn phần bật đó thoát ra khi tình hình hạ nhiệt.</p>
+<p>Ví dụ 2026 là trường hợp ngược: chiến sự Mỹ, Israel – Iran nổ ra cuối tháng 2/2026 — vàng tăng vài ngày rồi giảm khoảng 15% trong ba tuần, vì giá dầu đẩy lạm phát và lãi suất lên. Trú ẩn <em>không có nghĩa là luôn tăng khi có chiến tranh</em>.</p>
 
 <h3>Cấu trúc "bảo hiểm"</h3>
 <p>Như bảo hiểm nhà: bạn trả phí (vàng đi ngang/giảm trong giai đoạn bình yên) để đổi lấy chỗ trú khi cháy. Với <strong>danh mục dài hạn</strong>, vai trò này là thật. Nhưng với <strong>lệnh phái sinh ngắn hạn</strong>, "mua bảo hiểm" bằng cách nhảy vào đúng phút tin chiến sự là chuyện khác: bạn mua ở đỉnh premium và thường bán lại khi premium thoát ra.</p>
@@ -354,9 +388,13 @@ export default {
       `,
       keyPoints: [
         'Địa chính trị đẩy vàng qua ba kênh: tài sản không chịu chế tài, bảo hiểm rủi ro cực đoan, và lạm phát năng lượng.',
-        'Ví dụ Nga–Ukraine 2022: vàng 1.900 → ~2.070 USD/oz trong ~1 tuần, rồi về ~1.890 giữa tháng 3 — premium rủi ro nổ nhanh, xả nhanh.',
+        'Ví dụ Nga–Ukraine 2022: vàng 1.900 → ~2.070 USD/oz trong chưa đầy hai tuần, rồi về ~1.895 ngày 16/3 — premium rủi ro nổ nhanh, xả nhanh.',
+        'Ví dụ 2026 (trường hợp ngược): chiến sự Mỹ, Israel – Iran cuối 2/2026, vàng tăng vài ngày rồi giảm khoảng 15% trong ba tuần vì lãi suất lên.',
         'Phần bật "thuần địa chính trị" thường cho lại phần lớn trong vài tuần nếu lãi suất thực và USD không đổi hướng.',
         'Kỷ luật: xác nhận tin từ hai nguồn, cảnh giác spread giãn đêm khuya; người mới nên giữ vàng dài hạn trong danh mục thay vì lệnh phái sinh theo tin.',
+      ],
+      sources: [
+        { title: 'Vàng giảm dù có chiến tranh (3/2026)', url: 'https://www.caixinglobal.com/2026-03-19/gold-falls-despite-war-as-oil-surge-us-yields-weigh-102424545.html' },
       ],
     },
     {
@@ -369,9 +407,9 @@ export default {
 <h3>Lịch kinh tế: các mốc cố định của Mỹ</h3>
 <table>
   <tr><th>Tin</th><th>Thời điểm</th><th>Ảnh hưởng chính tới vàng</th></tr>
-  <tr><td>NFP (việc làm phi nông nghiệp)</td><td>Thứ Sáu đầu tháng, 8:30 giờ Mỹ</td><td>Kỳ vọng lãi suất; biến động mạnh nhất</td></tr>
+  <tr><td>NFP (việc làm phi nông nghiệp)</td><td>Thường thứ Sáu đầu tiên của tháng, 8:30 giờ Mỹ</td><td>Kỳ vọng lãi suất; biến động mạnh nhất</td></tr>
   <tr><td>CPI</td><td>Giữa tháng, 8:30 giờ Mỹ</td><td>Kỳ vọng lạm phát → lãi suất; biến động mạnh</td></tr>
-  <tr><td>Core PCE</td><td>Cuối tháng, 8:30 giờ Mỹ</td><td>Chuẩn lạm phát của Fed; xác nhận xu hướng</td></tr>
+  <tr><td>PCE / Core PCE</td><td>Cuối tháng, 8:30 giờ Mỹ</td><td>PCE là thước đo mục tiêu 2% của Fed; Core PCE cho thấy xu hướng nền</td></tr>
   <tr><td>FOMC + dot plot</td><td>8 kỳ/năm, 14:00 giờ Mỹ</td><td>Định giá lại toàn bộ đường lãi suất</td></tr>
   <tr><td>PMI, bán lẻ, GDP</td><td>Rải trong tháng</td><td>Sức khỏe kinh tế → kỳ vọng chính sách</td></tr>
   <tr><td>Lời khai chủ tịch Fed</td><td>Vài lần/quý, 10:00 giờ Mỹ</td><td>Giọng điệu hawkish/dovish, không kèm số liệu</td></tr>
@@ -400,10 +438,13 @@ export default {
 <p><em>Cảnh báo:</em> giao dịch quanh tin là kỹ năng nâng cao, cần luyện trên tài khoản mô phỏng (phần Demo và Giả lập của khóa này) trước khi dùng tiền thật. Không có lệnh nào "phải thắng" quanh tin; chỉ có rủi ro được đo trước hay không.</p>
       `,
       keyPoints: [
-        'Lịch kinh tế Mỹ có mốc cố định: NFP (thứ Sáu đầu tháng), CPI (giữa tháng), core PCE (cuối tháng), FOMC 8 kỳ/năm kèm dot plot.',
+        'Lịch kinh tế Mỹ có mốc cố định: NFP (thường thứ Sáu đầu tiên), CPI (giữa tháng), PCE / Core PCE (cuối tháng), FOMC 8 kỳ/năm kèm dot plot.',
         'Quy trình 5 bước: biết giờ tin → biết consensus → quyết giữ/né lệnh → không mở lệnh mới trong 15 phút quanh công bố → đọc đợt 2 sau 15–45 phút.',
         'Tính rủi ro lệnh cho kịch bản trượt giá (khoảng cách SL 10 USD/oz có thể trượt thành 13 USD/oz, tức lỗ ~130 USD thay vì 100 USD cho 0,1 lot) — quyết định quy mô trước tin, không phải sau.',
         'Lỗi kinh điển: bắt đáy lúc nến tin chạy, đọc tin theo tiêu đề, quên lịch. Luyện trên mô phỏng trước khi dùng tiền thật.',
+      ],
+      sources: [
+        { title: 'Lịch họp FOMC – Fed', url: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' },
       ],
     },
   ],

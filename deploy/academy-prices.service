@@ -1,0 +1,8 @@
+[Unit]
+Description=Cập nhật giá thật cho Gold Academy
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/ftmo/scripts/refresh_data.sh prices
+TimeoutStartSec=900

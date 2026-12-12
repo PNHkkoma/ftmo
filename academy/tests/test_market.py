@@ -4,48 +4,8 @@ import os
 import httpx
 import pytest
 
-from app.services import market_data, market_sim, price_feed
+from app.services import market_data, price_feed
 from app.services.rate_limit import RateLimiter
-
-
-def _assert_valid_candles(bars):
-    for bar in bars:
-        assert bar["h"] >= max(bar["o"], bar["c"])
-        assert bar["l"] <= min(bar["o"], bar["c"])
-        assert bar["h"] >= bar["l"]
-        assert 1800.0 <= bar["l"] <= bar["h"] <= 4500.0
-        assert bar["v"] > 0
-        assert isinstance(bar["t"], int)
-
-
-def test_market_sim_deterministic_per_seed():
-    first = market_sim.simulate_candles(42, "H1", 150)
-    second = market_sim.simulate_candles(42, "H1", 150)
-    assert first == second
-
-
-def test_market_sim_changes_with_seed():
-    first = market_sim.simulate_candles(42, "H1", 150)
-    second = market_sim.simulate_candles(43, "H1", 150)
-    assert first != second
-
-
-def test_market_sim_ohlc_valid_all_regimes():
-    for timeframe in ("M15", "H1", "H4", "D1"):
-        for regime in market_sim.REGIMES:
-            for seed in (0, 1, 777, 2147483647):
-                bars = market_sim.simulate_candles(seed, timeframe, 250, regime)
-                assert len(bars) == 250
-                _assert_valid_candles(bars)
-                times = [bar["t"] for bar in bars]
-                assert times == sorted(times)
-
-
-def test_market_sim_rejects_unknown_timeframe_and_regime():
-    with pytest.raises(ValueError):
-        market_sim.simulate_candles(1, "X1", 100)
-    with pytest.raises(ValueError):
-        market_sim.simulate_candles(1, "H1", 100, regime="hyper")
 
 
 def test_health(client):
@@ -60,16 +20,59 @@ def test_root_serves_html(client):
     assert "text/html" in response.headers["content-type"]
 
 
-def test_api_history_ok(client):
-    response = client.get("/api/history?timeframe=H1&bars=80&seed=7&regime=trend_up")
+def _write_h1_csv(path, rows):
+    """rows: list of (time, o, h, l, c, v, spread)."""
+    lines = ["time,open,high,low,close,volume,spread"]
+    lines += [f"{t},{o},{h},{low},{c},{v},{s}" for t, o, h, low, c, v, s in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_api_history_returns_real_bars_with_spread(tmp_path, monkeypatch, client):
+    base = 1704067200  # 2024-01-01T00:00Z
+    rows = [(base + i * 3600, 2000, 2005, 1998, 2002, 100, 0.35) for i in range(60)]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    response = client.get("/api/history?timeframe=H1&bars=50")
     assert response.status_code == 200
     data = response.json()
     assert data["timeframe"] == "H1"
-    assert data["simulated"] is True
-    assert data["source"]
-    assert len(data["bars"]) == 80
-    assert set(data["bars"][0]) == {"t", "o", "h", "l", "c", "v"}
-    _assert_valid_candles(data["bars"])
+    assert len(data["bars"]) == 50
+    assert set(data["bars"][0]) == {"t", "o", "h", "l", "c", "v", "s"}
+    assert data["bars"][0]["s"] == 0.35
+    assert data["period"] == {
+        "from": "2024-01-01T10:00:00Z",
+        "to": "2024-01-03T11:00:00Z",
+    }
+
+
+def test_api_history_clamps_spread_to_minimum(tmp_path, monkeypatch, client):
+    base = 1704067200
+    rows = [(base + i * 3600, 2000, 2005, 1998, 2002, 100, 0.0) for i in range(55)]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    data = client.get("/api/history?timeframe=H1&bars=50").json()
+    assert all(bar["s"] == 0.2 for bar in data["bars"])
+
+
+def test_api_history_503_when_no_data(tmp_path, monkeypatch, client):
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    response = client.get("/api/history?timeframe=H1&bars=60")
+    assert response.status_code == 503
+    assert "Chưa có dữ liệu" in response.json()["detail"]
+
+
+def test_api_history_503_when_year_has_no_data(tmp_path, monkeypatch, client):
+    base = 1704067200  # 2024
+    rows = [(base + i * 3600, 2000, 2005, 1998, 2002, 100, 0.2) for i in range(55)]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    response = client.get("/api/history?timeframe=H1&bars=60&year=2013")
+    assert response.status_code == 503
+    assert "2013" in response.json()["detail"]
 
 
 def test_api_history_422_on_bad_params(client):
@@ -81,132 +84,86 @@ def test_api_history_422_on_bad_params(client):
         "/api/history?bars=abc",
         "/api/history?seed=-1",
         "/api/history?seed=2147483648",
-        "/api/history?regime=hyper",
-        "/api/history?timeframe=H1&regime=shock",
-        "/api/history?source=file",
-        "/api/history?source=REAL",
         "/api/history?window=newest",
+        "/api/history?year=abc",
+        "/api/history?year=2012",
     ]
     for url in bad_urls:
         response = client.get(url)
         assert response.status_code == 422, url
 
 
-def test_api_history_default_is_simulated_even_with_csv(tmp_path, monkeypatch, client):
-    (tmp_path / "XAUUSD_H1.csv").write_text(
-        "time,open,high,low,close,volume\n"
-        "1735689600,2000,2010,1995,2005,120\n"
-        "1735693200,2005,2012,2000,2010,110\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
-    response = client.get("/api/history?timeframe=H1&bars=60&seed=1")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["simulated"] is True
-    assert data["source"] == "market_sim"
-    assert data["notice"] is None
-    assert data["period"]["from"] and data["period"]["to"]
-    assert len(data["bars"]) == 60
-
-
-def test_api_history_reads_csv(tmp_path, monkeypatch, client):
-    csv_path = tmp_path / "XAUUSD_H1.csv"
-    csv_path.write_text(
-        "time,open,high,low,close,volume\n"
-        "1735689600,2000,2010,1995,2005,120\n"
-        "2025-01-01T01:00:00Z,2005,2012,2000,2010,110\n",
-        encoding="utf-8",
-    )
+def test_api_history_ignores_legacy_params(tmp_path, monkeypatch, client):
+    base = 1704067200
+    rows = [(base + i * 3600, 2000, 2005, 1998, 2002, 100, 0.2) for i in range(55)]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    response = client.get("/api/history?timeframe=H1&bars=50&seed=1&source=real")
+    response = client.get("/api/history?timeframe=H1&bars=50&source=file&regime=hyper")
     assert response.status_code == 200
-    data = response.json()
-    assert data["simulated"] is False
-    assert data["source"] == "market_data:XAUUSD_H1.csv"
-    assert data["notice"] is None
-    assert len(data["bars"]) == 2
-    assert data["bars"][0]["t"] == 1735689600
-    assert data["bars"][1]["t"] == 1735693200
-    assert data["period"] == {
-        "from": "2025-01-01T00:00:00Z",
-        "to": "2025-01-01T01:00:00Z",
-    }
 
 
-def test_api_history_real_latest_returns_most_recent_bars(tmp_path, monkeypatch, client):
-    lines = ["time,open,high,low,close,volume"]
-    base = 1735689600
-    for i in range(60):
-        lines.append(f"{base + i * 3600},{2000},{2005},{1998},{2002},100")
-    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+def test_api_history_clips_to_practice_start(tmp_path, monkeypatch, client):
+    before = 1356994800  # 2012-12-31T23:00Z, trước PRACTICE_START
+    rows = [
+        (before, 1690, 1695, 1688, 1692, 100, 0.2),
+        (1356998400, 1692, 1697, 1690, 1695, 100, 0.2),  # 2013-01-01T00:00Z
+    ]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    response = client.get("/api/history?timeframe=H1&bars=50&seed=0&source=real")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["simulated"] is False
-    times = [bar["t"] for bar in data["bars"]]
-    assert len(times) == 50
-    assert times[0] == base + 10 * 3600
-    assert times[-1] == base + 59 * 3600
-    assert data["period"]["from"] == "2025-01-01T10:00:00Z"
-    assert data["period"]["to"] == "2025-01-03T11:00:00Z"
+    data = client.get("/api/history?timeframe=H1&bars=50").json()
+    assert [bar["t"] for bar in data["bars"]] == [1356998400]
+    assert data["period"]["from"] == "2013-01-01T00:00:00Z"
 
 
-def test_api_history_real_random_window_deterministic(tmp_path, monkeypatch, client):
-    lines = ["time,open,high,low,close,volume"]
-    base = 1735689600
-    for i in range(60):
-        lines.append(f"{base + i * 3600},{2000},{2005},{1998},{2002},100")
-    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+def test_api_history_random_window_deterministic(tmp_path, monkeypatch, client):
+    base = 1704067200
+    rows = [(base + i * 3600, 2000, 2005, 1998, 2002, 100, 0.2) for i in range(400)]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    url = "/api/history?timeframe=H1&bars=50&seed=99&source=real&window=random"
+    url = "/api/history?timeframe=H1&bars=50&seed=99&window=random"
     first = client.get(url).json()
     second = client.get(url).json()
     assert first["bars"] == second["bars"]
     times = [bar["t"] for bar in first["bars"]]
-    assert len(times) == 50
     assert times == [times[0] + i * 3600 for i in range(50)]
-    assert base <= times[0] <= base + 10 * 3600
-    other = client.get(
-        "/api/history?timeframe=H1&bars=50&seed=12345&source=real&window=random"
-    ).json()
+    assert base <= times[0] <= base + 350 * 3600
+    other = client.get("/api/history?timeframe=H1&bars=50&seed=12345&window=random").json()
     other_times = [bar["t"] for bar in other["bars"]]
-    assert base <= other_times[0] <= base + 10 * 3600
-    assert other_times == [other_times[0] + i * 3600 for i in range(50)]
+    assert base <= other_times[0] <= base + 350 * 3600
+    assert other_times != times
 
 
-def test_api_history_real_missing_csv_returns_sim_with_notice(tmp_path, monkeypatch, client):
-    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
-    market_data.clear_cache()
-    response = client.get("/api/history?timeframe=M15&bars=60&seed=3&source=real")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["simulated"] is True
-    assert data["source"] == "market_sim"
-    assert data["notice"]
-    assert "mô phỏng" in data["notice"]
-    assert len(data["bars"]) == 60
-    assert data["period"]["from"] and data["period"]["to"]
-
-
-def test_api_history_falls_back_to_sim_on_bad_csv(tmp_path, monkeypatch, client):
-    csv_path = tmp_path / "XAUUSD_D1.csv"
-    csv_path.write_text(
-        "time,open,high,low,close,volume\nkhong,ro,ang,ro,ai,0\n",
+def test_api_status_returns_meta_and_ranges(tmp_path, monkeypatch, client):
+    base = 1704067200
+    rows = [(base + i * 3600, 2000, 2005, 1998, 2002, 100, 0.2) for i in range(4)]
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", rows)
+    (tmp_path / "meta.json").write_text(
+        '{"price_to": 1797022800, "calendar_actual_to": 1797021000, "updated_at": 1797075685}',
         encoding="utf-8",
     )
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    response = client.get("/api/history?timeframe=D1&bars=60&seed=3&source=real")
+    response = client.get("/api/status")
     assert response.status_code == 200
     data = response.json()
-    assert data["simulated"] is True
-    assert data["notice"]
-    assert len(data["bars"]) == 60
+    assert data["meta"]["price_to"] == 1797022800
+    assert data["ranges"]["H1"] == {
+        "from": "2024-01-01T00:00:00Z",
+        "to": "2024-01-01T03:00:00Z",
+        "bars": 4,
+    }
+    assert "M15" not in data["ranges"]
+
+
+def test_api_status_empty_when_no_data(tmp_path, monkeypatch, client):
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    data = client.get("/api/status").json()
+    assert data["meta"] == {}
+    assert data["ranges"] == {}
 
 
 def test_real_csv_cache_reuses_until_mtime_changes(tmp_path, monkeypatch):
@@ -219,9 +176,9 @@ def test_real_csv_cache_reuses_until_mtime_changes(tmp_path, monkeypatch):
     )
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    first = market_data.load_history_with_source("H1", 2, 0, source="real")
-    second = market_data.load_history_with_source("H1", 2, 0, source="real")
-    assert first["bars"] == second["bars"]
+    first = market_data.real_rows("H1")
+    second = market_data.real_rows("H1")
+    assert first is second
 
     old_mtime = csv_path.stat().st_mtime
     csv_path.write_text(
@@ -231,12 +188,12 @@ def test_real_csv_cache_reuses_until_mtime_changes(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     os.utime(csv_path, (old_mtime, old_mtime))
-    third = market_data.load_history_with_source("H1", 2, 0, source="real")
-    assert third["bars"] == second["bars"]
+    third = market_data.real_rows("H1")
+    assert third is second
 
     os.utime(csv_path, (old_mtime + 10, old_mtime + 10))
-    fourth = market_data.load_history_with_source("H1", 2, 0, source="real")
-    assert fourth["bars"][-1]["c"] == 2008
+    fourth = market_data.real_rows("H1")
+    assert fourth[-1][4] == 2008
     market_data.clear_cache()
 
 
@@ -270,9 +227,7 @@ def test_api_analysis_source_real_uses_csv(tmp_path, monkeypatch, client):
     (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    response = client.post(
-        "/api/analysis", json={"timeframe": "H1", "seed": 5, "source": "real"}
-    )
+    response = client.post("/api/analysis", json={"timeframe": "H1", "seed": 5, "source": "real"})
     assert response.status_code == 200
     data = response.json()
     last = {"h": 2060.0, "l": 2040.0, "c": 2055.0}
@@ -280,20 +235,21 @@ def test_api_analysis_source_real_uses_csv(tmp_path, monkeypatch, client):
     assert data["pivots"]["p"] == expected_p
 
 
-def test_api_analysis_source_real_without_csv_matches_sim(tmp_path, monkeypatch, client):
+def test_api_analysis_real_without_csv_returns_503(tmp_path, monkeypatch, client):
+    # Hợp đồng V2: /api/analysis chỉ dùng nến thật; thiếu dữ liệu trả 503.
     monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
     market_data.clear_cache()
-    with_real = client.post(
-        "/api/analysis", json={"timeframe": "H1", "seed": 9, "source": "real"}
-    )
-    without = client.post("/api/analysis", json={"timeframe": "H1", "seed": 9})
-    assert with_real.status_code == 200
-    assert without.status_code == 200
-    assert with_real.json() == without.json()
+    try:
+        response = client.post("/api/analysis", json={"timeframe": "H1"})
+        assert response.status_code == 503
+        assert "dữ liệu" in response.json()["detail"].lower()
+    finally:
+        market_data.clear_cache()
 
 
-def test_api_analysis_source_422_on_bad_value(client):
-    response = client.post("/api/analysis", json={"timeframe": "H1", "source": "file"})
+def test_api_analysis_unknown_timeframe_is_422(client):
+    # Hợp đồng V2: request chỉ có timeframe, at, fundamentals; timeframe lạ trả 422.
+    response = client.post("/api/analysis", json={"timeframe": "file"})
     assert response.status_code == 422
 
 

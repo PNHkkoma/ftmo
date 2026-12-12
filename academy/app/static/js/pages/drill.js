@@ -1,12 +1,40 @@
-/* Luyện tín hiệu thực chiến (T8) — trang #/luyen-tin-hieu.
-   Lấy đề từ GET /api/signals/types và GET /api/signals/drill (hợp đồng trong PLAN.md),
-   vẽ bối cảnh bằng CandleChart kèm EMA/RSI/MACD/Bollinger phù hợp loại tín hiệu,
-   chấm điểm theo R khi phát nốt phần tương lai và lưu thống kê localStorage "ga.drill". */
+/* Luyện tín hiệu thực chiến (V2) — trang #/luyen-tin-hieu.
+   Đề lấy từ lịch sử giá thật XAU/USD (GET /api/signals/types và GET /api/signals/drill,
+   hợp đồng trong THIET-KE-V2.md). Trước khi chốt: trục thời gian và tooltip chỉ dùng
+   số nến (−60 … 0) để không lộ ngày tháng; sau khi chốt mới hiện ngày giờ thật.
+   Chấm điểm theo "đọc mẫu" (đúng/sai theo sách), tổng R theo kết quả thật,
+   lưu thống kê localStorage "ga.drill", và gọi ô giải thích js/explain-panel.js. */
 
 import { ApiError, toQuery, errorMessage, formatPrice } from '../api.js';
 import { load, save } from '../storage.js';
 import { CandleChart } from '../chart.js';
+import { renderExplain } from '../explain-panel.js';
 import { ema, rsi, macd, bollinger } from '../indicators.js';
+
+const VN_MS = 7 * 3600 * 1000;
+
+/** Ngày "12/04/2013" theo giờ Việt Nam (UTC+7) từ epoch giây; '' nếu sai. */
+export function vnDate(epochSec) {
+  const d = new Date(Number(epochSec) * 1000 + VN_MS);
+  if (isNaN(d.getTime())) return '';
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${d.getUTCFullYear()}`;
+}
+
+/** Giờ "14:30" theo giờ Việt Nam (UTC+7) từ epoch giây; '' nếu sai. */
+export function vnClock(epochSec) {
+  const d = new Date(Number(epochSec) * 1000 + VN_MS);
+  if (isNaN(d.getTime())) return '';
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+/** "12/04/2013 14:30 (giờ Việt Nam)" từ epoch giây; '' nếu sai. */
+export function vnDateTime(epochSec) {
+  const date = vnDate(epochSec);
+  if (!date) return '';
+  return `${date} ${vnClock(epochSec)} (giờ Việt Nam)`;
+}
 
 const STATS_KEY = 'drill';
 const SETTINGS_KEY = 'drill.cauhinh';
@@ -97,10 +125,6 @@ export function fmtR(v) {
   if (!isFinite(n)) return '—';
   const sign = n > 0 ? '+' : n < 0 ? '−' : '';
   return `${sign}${rFmt.format(Math.abs(n))}R`;
-}
-
-function pctVi(v) {
-  return String(v).replace('.', ',');
 }
 
 /**
@@ -324,6 +348,263 @@ export function chartTypeFor(mode, drillType, answered) {
   return mode === 'random' && !answered ? 'random' : drillType;
 }
 
+/* ---- Thống kê lịch sử của mẫu (từ đề, dữ liệu thật) ---- */
+
+/**
+ * Chuẩn hóa khối thống kê của đề: nhận trực tiếp {n, win_pct, avg_r, baseline_win_pct}
+ * hoặc lồng theo loại {<type>: {…}}. Trả {n, win_pct, avg_r, baseline_win_pct} hoặc null.
+ */
+export function normalizePatternStats(raw, typeId) {
+  const pick = (v) =>
+    v && typeof v === 'object' && !Array.isArray(v) && isFinite(Number(v.n)) && Number(v.n) > 0
+      ? {
+          n: Number(v.n),
+          win_pct: isFinite(Number(v.win_pct)) ? Number(v.win_pct) : null,
+          avg_r: isFinite(Number(v.avg_r)) ? Number(v.avg_r) : null,
+          baseline_win_pct: isFinite(Number(v.baseline_win_pct)) ? Number(v.baseline_win_pct) : null,
+        }
+      : null;
+  return pick(raw) || (typeId ? pick(raw && raw[typeId]) : null);
+}
+
+/** Số kiểu Việt Nam: "62,5". */
+function pctVi(v) {
+  return String(v).replace('.', ',');
+}
+
+const intViFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+/** Số đếm kiểu Việt Nam với dấu chấm hàng nghìn: 2582 → "2.582". */
+export function fmtInt(v) {
+  const n = Number(v);
+  return isFinite(n) ? intViFmt.format(n) : String(v ?? '');
+}
+
+/** Số hợp lệ hoặc null (null/undefined/'' không bị tính thành 0). */
+function numOrNull(v) {
+  return v === null || v === undefined || v === '' || !isFinite(Number(v)) ? null : Number(v);
+}
+
+/**
+ * Chênh lệch điểm phần trăm giữa tỷ lệ thắng lịch sử của mẫu và mốc vào lệnh
+ * ngẫu nhiên cùng chiều (làm tròn 1 chữ số để tránh nhiễu số thực); null khi
+ * thiếu một trong hai số liệu.
+ */
+export function patternEdge(stats) {
+  const win = numOrNull(stats && stats.win_pct);
+  const base = numOrNull(stats && stats.baseline_win_pct);
+  return win === null || base === null ? null : Math.round((win - base) * 10) / 10;
+}
+
+/**
+ * Câu chú giải khi "đọc đúng mẫu theo sách nhưng lệnh vẫn thua", dựa trên thống kê
+ * thật của mẫu (win_pct so với baseline_win_pct):
+ * - chênh lệch < 3 điểm phần trăm (hoặc thiếu số liệu): trong lịch sử mẫu không thắng
+ *   nhiều hơn vào lệnh ngẫu nhiên — đừng dồn niềm tin vào riêng hình mẫu;
+ * - chênh lệch ≥ 3 điểm: nêu rõ mẫu từng nhỉnh hơn ngẫu nhiên bao nhiêu điểm, nhưng
+ *   lịch sử vẫn ghi nhận nó thua đa số lệnh (nói đúng theo số liệu).
+ */
+export function patternLossNote(stats) {
+  const edge = patternEdge(stats);
+  if (edge === null || edge < 3) {
+    return 'Bạn đọc đúng mẫu theo sách nhưng lệnh vẫn thua. Trong lịch sử, mẫu này không thắng nhiều hơn vào lệnh ngẫu nhiên, nên đừng dồn niềm tin vào riêng hình mẫu.';
+  }
+  const win = numOrNull(stats.win_pct);
+  const base = numOrNull(stats.baseline_win_pct);
+  const majority =
+    win !== null && win < 50
+      ? 'tuy vậy lịch sử vẫn ghi nhận nó thua đa số lệnh'
+      : 'tuy vậy lịch sử không bảo đảm nó thắng mỗi lần';
+  return `Bạn đọc đúng mẫu theo sách nhưng lệnh vẫn thua. Mẫu này từng cao hơn mốc vào lệnh ngẫu nhiên ${pctVi(edge)} điểm phần trăm (${pctVi(win)}% so với ${pctVi(base)}%), ${majority} — đọc đúng chỉ nâng xác suất, không bảo đảm thắng mỗi lần.`;
+}
+
+/**
+ * Nhận xét trung thực về lịch sử của mẫu: nếu tỷ lệ thắng không hơn vào lệnh
+ * ngẫu nhiên (chênh lệch dưới 3 điểm phần trăm) thì nói thẳng. Số đếm kiểu Việt
+ * Nam (dấu chấm hàng nghìn). Trả chuỗi tiếng Việt (rỗng khi không có số liệu).
+ */
+export function patternHistoryComment(stats) {
+  if (!stats || typeof stats !== 'object' || !(Number(stats.n) > 0)) {
+    return 'Chưa có thống kê lịch sử cho mẫu này trên dữ liệu thật.';
+  }
+  const n = fmtInt(Math.round(Number(stats.n)));
+  const win = numOrNull(stats.win_pct);
+  const base = numOrNull(stats.baseline_win_pct);
+  const avg = numOrNull(stats.avg_r);
+  const winTxt = win === null ? '—' : `${pctVi(win)}%`;
+  const avgTxt = avg === null ? '—' : fmtR(avg);
+  let head = `Mẫu này đã xuất hiện ${n} lần trong dữ liệu thật, tỷ lệ thắng ${winTxt}, R trung bình ${avgTxt}`;
+  if (base === null) {
+    return `${head}. Chưa có mốc so sánh với vào lệnh ngẫu nhiên.`;
+  }
+  const edge = win === null ? null : patternEdge(stats);
+  const baseTxt = `${pctVi(base)}%`;
+  if (edge === null) {
+    return `${head} — chưa đọc được chênh lệch với mốc vào lệnh ngẫu nhiên cùng chiều (${baseTxt}).`;
+  }
+  if (edge < 0) {
+    return `${head} — THẤP HƠN mốc vào lệnh ngẫu nhiên cùng chiều (${baseTxt}). Nói thẳng: trong lịch sử, mẫu này không thắng nhiều hơn vào lệnh ngẫu nhiên, đừng dồn niềm tin vào riêng hình mẫu.`;
+  }
+  if (edge === 0) {
+    return `${head} — ngang bằng mốc vào lệnh ngẫu nhiên cùng chiều (${baseTxt}). Đọc mẫu này trong quá khứ chưa mang lại lợi thế rõ rệt.`;
+  }
+  if (edge < 3) {
+    return `${head} — chỉ cao hơn mốc vào lệnh ngẫu nhiên cùng chiều ${pctVi(edge)} điểm phần trăm (${baseTxt}). Chênh lệch quá nhỏ, có thể chỉ là may rủi: trong lịch sử, mẫu này chưa hơn việc vào lệnh ngẫu nhiên đáng kể, đừng dồn niềm tin vào riêng hình mẫu.`;
+  }
+  const majority = win < 50 ? 'Lịch sử cho thấy nó vẫn thua đa số lệnh' : 'Lịch sử vẫn không bảo đảm nó thắng mỗi lần';
+  return `${head} — cao hơn mốc vào lệnh ngẫu nhiên cùng chiều ${pctVi(edge)} điểm phần trăm (${baseTxt}). ${majority}: đọc đúng mẫu chỉ nâng xác suất, không bảo đảm thắng; chênh lệch là trung bình lịch sử, từng lần vẫn có thể thua.`;
+}
+
+/** Nhãn số nến tương đối so với nến tín hiệu: "−60", "0", "+7". */
+export function relLabel(index, signalIndex) {
+  const rel = Math.round(Number(index)) - Math.round(Number(signalIndex));
+  if (rel === 0) return '0';
+  return rel > 0 ? `+${rel}` : `−${Math.abs(rel)}`;
+}
+
+/**
+ * Bước nhảy giữa các nhãn trục thời gian tương đối (hàm thuần): chọn số nhãn
+ * tối đa theo chiều rộng vẽ (mỗi nhãn cần ~90px), tối thiểu 2 nhãn.
+ */
+export function relAxisStep(plotW, barCount) {
+  const width = Number(plotW);
+  const n = Math.max(0, Math.floor(Number(barCount) || 0));
+  const labelCount = isFinite(width) && width > 0 ? Math.max(2, Math.min(8, Math.floor(width / 90))) : 2;
+  return Math.max(1, Math.ceil(n / labelCount));
+}
+
+/**
+ * Dựng hai hàm vẽ trục thời gian tương đối và dải đọc số (hook cho chart.js) với
+ * đúng quy ước gọi của chart.js: drawTimeAxis(L), drawReadout(L, idx) — đối số
+ * đầu tiên là khung bố cục (layout) do chart.js._layout() trả về, không phải biểu đồ.
+ * chartApi: instance CandleChart (cần ctx, bars, _xAt). hooks.signalIndex: hàm trả
+ * chỉ số nến tín hiệu để đánh nhãn tương đối (−60 … 0 … +n).
+ */
+export function createRelTimeHooks(chartApi, hooks = {}) {
+  const signalIndexOfHook = typeof hooks.signalIndex === 'function' ? hooks.signalIndex : () => 0;
+
+  function drawTimeAxis(L) {
+    if (!chartApi || !L || !isFinite(Number(L.plotW)) || typeof chartApi._xAt !== 'function') return;
+    const ctx = chartApi.ctx;
+    if (!ctx) return;
+    const sigIdx = signalIndexOfHook();
+    const step = relAxisStep(L.plotW, L.n);
+    ctx.fillStyle = '#8a8d86';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let i = 0; i < L.n; i += step) {
+      const x = chartApi._xAt(L, i);
+      if (x < L.plotLeft + 14 || x > L.plotRight - 14) continue;
+      ctx.fillText(relLabel(i, sigIdx), x, L.h - 24 + 6);
+      ctx.strokeStyle = 'rgba(36, 38, 36, 0.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const lx = Math.round(x) + 0.5;
+      ctx.moveTo(lx, L.mainBottom);
+      ctx.lineTo(lx, L.h - 24);
+      ctx.stroke();
+    }
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawReadout(L, idx) {
+    if (!chartApi || !L || !chartApi.bars) return;
+    const ctx = chartApi.ctx;
+    const b = chartApi.bars[idx];
+    if (!ctx || !b) return;
+    const sigIdx = signalIndexOfHook();
+    const up = b.c >= b.o;
+    const segs = [
+      { t: `Nến ${relLabel(idx, sigIdx)}`, c: '#8a8d86' },
+      { t: `O ${formatPrice(b.o)}`, c: '#242624' },
+      { t: `H ${formatPrice(b.h)}`, c: '#242624' },
+      { t: `L ${formatPrice(b.l)}`, c: '#242624' },
+      { t: `C ${formatPrice(b.c)}`, c: up ? '#346538' : '#a8402f' },
+    ];
+    const chg = b.c - b.o;
+    const pct = b.o !== 0 ? (chg / b.o) * 100 : 0;
+    const numFmt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const chgTxt = `${chg >= 0 ? '+' : '−'}${numFmt.format(Math.abs(chg))} (${pct >= 0 ? '+' : '−'}${pctVi(Math.abs(pct).toFixed(2))}%)`;
+    segs.push({ t: chgTxt, c: up ? '#346538' : '#a8402f' });
+    if (b.v !== undefined && b.v !== null) {
+      segs.push({ t: `KL ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(b.v)}`, c: '#8a8d86' });
+    }
+    ctx.font = '11px sans-serif';
+    let total = 6;
+    const widths = segs.map((s) => {
+      const w = ctx.measureText(s.t).width;
+      total += w + 12;
+      return w;
+    });
+    const maxW = L.plotW - 12;
+    let boxW = 0;
+    let count = 0;
+    for (let i = 0; i < segs.length; i++) {
+      if (boxW + widths[i] + (i > 0 ? 12 : 0) + 12 > maxW) break;
+      boxW += widths[i] + (i > 0 ? 12 : 0);
+      count++;
+    }
+    if (count === 0) return;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillRect(L.plotLeft + 6, L.mainTop + 6, boxW + 12, 20);
+    ctx.strokeStyle = 'rgba(36, 38, 36, 0.07)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(L.plotLeft + 6.5, L.mainTop + 6.5, boxW + 11, 19);
+    ctx.textBaseline = 'middle';
+    let x = L.plotLeft + 12;
+    for (let i = 0; i < count; i++) {
+      ctx.fillStyle = segs[i].c;
+      ctx.fillText(segs[i].t, x, L.mainTop + 16);
+      x += widths[i] + 12;
+    }
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  return { drawTimeAxis, drawReadout };
+}
+
+/** Epoch giây của nến tín hiệu; null khi đề không có dữ liệu thời gian. */
+export function signalTime(d) {
+  const bars = d && Array.isArray(d.bars) ? d.bars : [];
+  const idx = Math.max(0, Math.min(Number(d && d.signal_index) || 0, bars.length - 1));
+  const t = Number(d && d.time) || Number(bars[idx] && bars[idx].t);
+  return isFinite(t) && t > 0 ? t : null;
+}
+
+/**
+ * Dựng thân yêu cầu POST /api/explain cho lệnh người học đã vào.
+ * Trả {timeframe, side, entry_time, exit_time, entry, exit, sl, tp, reason}
+ * hoặc null khi thiếu dữ liệu (chưa có epoch thật, đứng ngoài, vào lệnh sai).
+ */
+export function buildExplainPayload(d, choice, trade, sl = null, tp = null) {
+  if (!d || !trade || (choice !== 'buy' && choice !== 'sell')) return null;
+  const bars = Array.isArray(d.bars) ? d.bars : [];
+  const future = Array.isArray(d.future) ? d.future : [];
+  const idx = Math.max(0, Math.min(Number(d.signal_index) || 0, bars.length - 1));
+  const sigBar = bars[idx];
+  const exitBar = future[trade.exitIndex];
+  const entry = Number(sigBar && sigBar.c);
+  const entryTime = Number(sigBar && sigBar.t);
+  const exitTime = Number(exitBar && exitBar.t);
+  const exit = Number(trade.exitPrice);
+  if (!isFinite(entry) || !isFinite(exit) || !isFinite(entryTime) || !isFinite(exitTime)) return null;
+  const slNum = sl === null || sl === undefined || sl === '' ? null : Number(sl);
+  const tpNum = tp === null || tp === undefined || tp === '' ? null : Number(tp);
+  return {
+    timeframe: String(d.timeframe || 'H1'),
+    side: choice,
+    entry_time: entryTime,
+    exit_time: exitTime,
+    entry,
+    exit,
+    sl: slNum !== null && isFinite(slNum) ? slNum : null,
+    tp: tpNum !== null && isFinite(tpNum) ? tpNum : null,
+    reason: trade.reason === 'ket_thuc' ? 'end' : trade.reason,
+  };
+}
+
 /* Dựng các mục legend (chấm màu + nhãn) từ cấu hình biểu đồ — dùng chung khi
    hiện đề lần đầu và khi cập nhật khối .drill-legend sau khi chốt. */
 function legendItemsHtml(legend) {
@@ -396,6 +677,8 @@ export async function render(root) {
     answered: false,
     loading: false,
     revealed: 0,
+    usedSl: null,
+    usedTp: null,
     baseCfg: { overlays: [], panes: [], markers: [], legend: [] },
     revealCfg: { overlays: [], panes: [], markers: [], legend: [] },
     resultLines: [],
@@ -410,19 +693,20 @@ export async function render(root) {
     <div class="stack drill-page">
       <div>
         <h1 class="page-title">Luyện tín hiệu</h1>
-        <p class="muted">Mỗi đề là một biểu đồ cắt đúng lúc xuất hiện tín hiệu. Hãy đọc đồ thị, chọn
-        <strong>Mua / Bán / Đứng ngoài</strong>, đặt SL–TP rồi xem thị trường diễn biến thế nào.</p>
+        <p class="muted">Mỗi đề là một biểu đồ cắt đúng lúc xuất hiện tín hiệu, lấy từ <strong>giá thật
+        XAU/USD</strong> (nến đã đóng). Hãy đọc đồ thị, chọn <strong>Mua / Bán / Đứng ngoài</strong>,
+        đặt SL–TP rồi xem thị trường diễn biến thế nào.</p>
       </div>
 
       <section class="panel drill-guide">
         <h2>Bắt đầu thế nào?</h2>
         <ol>
           <li>Chọn loại tín hiệu muốn luyện (hoặc để <em>Ngẫu nhiên</em> — phải tự nhận diện), bấm <strong>Nạp đề</strong>.</li>
-          <li>Nhìn nến cuối bên phải (đã đánh dấu “Tín hiệu”) và tự hỏi: có setup gì không? Theo hướng nào?</li>
+          <li>Nhìn nến cuối bên phải (đánh dấu “0 — tín hiệu”) và tự hỏi: có setup gì không? Theo hướng nào? Trước khi chốt, trục thời gian chỉ hiện số nến nên bạn không nhìn ra ngày tháng.</li>
           <li>Chọn <strong>Mua / Bán / Đứng ngoài</strong>. SL/TP được gợi ý theo ATR: SL = 1,5×ATR, TP = 3×ATR (có thể sửa).</li>
-          <li>Bấm <strong>Chốt lựa chọn</strong>: biểu đồ phát nốt phần tương lai, chấm điểm theo R kèm giải thích.</li>
+          <li>Bấm <strong>Chốt lựa chọn</strong>: biểu đồ phát nốt phần tương lai, hiện ngày giờ thật, tách hai kết quả — <strong>đọc mẫu</strong> (đúng/sai theo sách) và <strong>kết quả thật</strong> (+xR/−1R) — kèm thống kê lịch sử của mẫu và ô giải thích lệnh.</li>
         </ol>
-        <p class="muted small">Lưu ý: có những đề mà đáp án đúng là <strong>đứng ngoài</strong> — thị trường nhiễu hoặc tín hiệu là bẫy phá vỡ giả. Dữ liệu mô phỏng, mang tính giáo dục, không phải khuyến nghị đầu tư.</p>
+        <p class="muted small">Lưu ý: có những đề mà đáp án đúng là <strong>đứng ngoài</strong> — thị trường nhiễu hoặc tín hiệu là bẫy phá vỡ giả. Đọc đúng mẫu vẫn có thể thua: hai kết quả không luôn cùng chiều. Tài khoản và kết quả luyện tập chỉ mang tính giáo dục, không phải khuyến nghị đầu tư.</p>
       </section>
 
       <section class="panel">
@@ -507,11 +791,11 @@ export async function render(root) {
   function renderStatsBar() {
     const s = state.stats;
     els.statsbar.innerHTML = `
-      <div class="drill-stat"><span>Điểm (số đề đúng)</span><b>${s.correct}/${s.total}</b></div>
+      <div class="drill-stat"><span>Điểm đọc mẫu (số đề đúng theo sách)</span><b>${s.correct}/${s.total}</b></div>
       <div class="drill-stat"><span>Chuỗi đúng hiện tại</span><b>${s.streak}</b></div>
       <div class="drill-stat"><span>Chuỗi đúng tốt nhất</span><b>${s.bestStreak}</b></div>
-      <div class="drill-stat"><span>Chính xác chung</span><b>${pctVi(overallAccuracy(s))}%</b></div>
-      <div class="drill-stat"><span>Tổng R (các lệnh đã vào)</span><b class="${s.rSum > 0 ? 'pos' : s.rSum < 0 ? 'neg' : ''}">${fmtR(s.rSum)}</b></div>`;
+      <div class="drill-stat"><span>Đọc mẫu chính xác chung</span><b>${pctVi(overallAccuracy(s))}%</b></div>
+      <div class="drill-stat"><span>Tổng R (kết quả thật các lệnh đã vào)</span><b class="${s.rSum > 0 ? 'pos' : s.rSum < 0 ? 'neg' : ''}">${fmtR(s.rSum)}</b></div>`;
   }
 
   function renderTypeTable() {
@@ -588,6 +872,33 @@ export async function render(root) {
       drawZone();
     };
     return c;
+  }
+
+  /* Trước khi chốt: thay trục thời gian và tooltip của chart bằng số nến tương đối
+     (−60 … 0) để không lộ ngày tháng. Ghi đè ngay trên instance, không sửa chart.js.
+     QUAN TRỌNG: chart.js gọi hook theo dạng this._drawTimeAxis(L) và
+     this._drawReadout(L, idx) — đối số đầu tiên là KHUNG BỐ CỤC (layout), không phải
+     biểu đồ. createRelTimeHooks dựng đúng quy ước đó; trước đây hàm nhận (chart, L)
+     nên L thành undefined và render ném TypeError "reading 'plotW'" ở mọi lần nạp đề
+     và mỗi lần đổi kích thước màn hình. */
+
+  function signalIndexOf() {
+    const d = state.drill;
+    const bars = d && Array.isArray(d.bars) ? d.bars : [];
+    return Math.max(0, Math.min(Number(d && d.signal_index) || 0, bars.length - 1));
+  }
+
+  /* Bật/tắt chế độ ẩn ngày: bật khi chưa chốt, tắt (trả trục ngày thật) sau khi chốt. */
+  function applyDateHiding() {
+    if (!chart) return;
+    if (!state.answered) {
+      const hooks = createRelTimeHooks(chart, { signalIndex: signalIndexOf });
+      chart._drawTimeAxis = hooks.drawTimeAxis;
+      chart._drawReadout = hooks.drawReadout;
+    } else {
+      delete chart._drawTimeAxis;
+      delete chart._drawReadout;
+    }
   }
 
   /* Tô vùng tín hiệu bằng canvas phủ lên biểu đồ (không sửa chart.js). */
@@ -677,20 +988,20 @@ export async function render(root) {
     state.baseCfg = buildChartConfig(chartTypeFor(state.type, d.type, false), d.bars);
     state.revealCfg = buildChartConfig(d.type, d.bars);
     const showType = state.type !== 'random';
-    const safeCorrect = CHOICE_LABELS[d.correct] ? d.correct : 'stand_aside';
     els.drillArea.innerHTML = `
       <section class="panel drill-question">
         <div class="drill-qhead">
           <span class="badge green">XAU/USD · ${escapeHtml(String(d.timeframe || 'H1'))}</span>
           ${showType ? `<span class="badge gold">${escapeHtml(drillTypeLabel(d))}</span>` : '<span class="badge">Đề ngẫu nhiên — tự nhận diện</span>'}
-          <span class="badge">Dữ liệu mô phỏng</span>
-          <span class="muted small">Mã đề ${state.seed}</span>
+          <span class="badge gold" title="Đề cắt từ nến giá thật đã đóng">Giá thật XAU/USD</span>
+          <span class="muted small">${escapeHtml(String(Array.isArray(d.bars) ? d.bars.length : 0))} nến đã đóng</span>
           <span class="drill-timer js-timerbox hidden">⏱ <b class="js-timer-val">—</b></span>
         </div>
         <div class="chart-wrap drill-chart-wrap">
           <canvas class="drill-canvas" aria-label="Biểu đồ nến luyện tín hiệu"></canvas>
           <canvas class="drill-zone-canvas js-zone" aria-hidden="true"></canvas>
         </div>
+        <p class="chart-note js-time-note">Trục ngang là số nến: <b>0</b> là nến tín hiệu, <b>−60</b> là 60 nến trước đó. Ngày giờ thật sẽ hiện sau khi bạn chốt lựa chọn.</p>
         ${legendBlockHtml(state.baseCfg.legend)}
         <div class="drill-answer">
           <div class="drill-choices" role="group" aria-label="Chọn cách xử lý tín hiệu">
@@ -734,6 +1045,7 @@ export async function render(root) {
       chart = null;
     }
     chart = createChart(els.drillArea.querySelector('.drill-canvas'));
+    applyDateHiding();
 
     q.choiceBtns.forEach((btn) => {
       btn.addEventListener('click', () => choose(btn.dataset.choice));
@@ -752,6 +1064,8 @@ export async function render(root) {
     state.choice = null;
     state.answered = false;
     state.revealed = 0;
+    state.usedSl = null;
+    state.usedTp = null;
     state.exitMarker = null;
     state.resultLines = [];
     updateChart(0);
@@ -932,13 +1246,16 @@ export async function render(root) {
         );
         return;
       }
+      state.usedSl = slRaw;
+      state.usedTp = tpRaw;
       state.resultLines = [
         { price: entry, color: '#b8860b', label: 'Vào lệnh' },
-        { price: Number(q.sl.value), color: '#a8402f', label: 'SL' },
-        { price: Number(q.tp.value), color: '#346538', label: 'TP' },
+        { price: slRaw, color: '#a8402f', label: 'SL' },
+        { price: tpRaw, color: '#346538', label: 'TP' },
       ];
     }
     state.answered = true;
+    applyDateHiding();
     stopTimer();
     setAnsweredUI();
     const safeCorrect = CHOICE_LABELS[d.correct] ? d.correct : 'stand_aside';
@@ -976,11 +1293,12 @@ export async function render(root) {
     }, 60);
   }
 
-  function finishDrill(payload) {
+  async function finishDrill(payload) {
     const d = state.drill;
     if (!d) return;
     const { choice, correct, r, trade, note } = payload;
     drawZone();
+    /* Điểm số tính theo đọc mẫu (correct); tổng R tính theo kết quả thật (r). */
     state.stats = applyDrillResult(state.stats, { type: d.type, correct, r });
     save(STATS_KEY, state.stats);
     renderStatsBar();
@@ -999,45 +1317,140 @@ export async function render(root) {
     }
     renderResult({ choice, correct, r, trade, note });
     if (state.quick && state.quick.done >= state.quick.total) renderQuickSummary();
+    if (trade) await loadExplain(d, choice, trade);
+  }
+
+  /* Ô giải thích lệnh: js/explain-panel.js xuất renderExplain(container, trade,
+     timeframe, options); trade theo định dạng engine (side/entry/exit/thời gian). */
+  function focusKeyBar(barT) {
+    const d = state.drill;
+    if (!chart || !d) return;
+    const visible = d.bars.concat(Array.isArray(d.future) ? d.future : []);
+    const idx = visible.findIndex((b) => Number(b.t) === Number(barT));
+    if (idx < 0) return;
+    const sig = signalBarOf(d);
+    const markers = sig.bar ? [{ index: sig.index, price: sig.bar.h, text: 'Tín hiệu', color: '#b8860b' }] : [];
+    if (state.exitMarker) markers.push(state.exitMarker);
+    markers.push({ index: idx, price: visible[idx].h, text: 'Nến then chốt', color: '#a8402f' });
+    chart.setMarkers(markers);
+    chart.schedule();
+  }
+
+  async function loadExplain(d, choice, trade) {
+    const box = q.result && q.result.querySelector('.js-explain');
+    if (!box) return;
+    const bars = Array.isArray(d.bars) ? d.bars : [];
+    const future = Array.isArray(d.future) ? d.future : [];
+    const sigIdx = Math.max(0, Math.min(Number(d.signal_index) || 0, bars.length - 1));
+    const engineTrade = {
+      side: choice,
+      entry: bars[sigIdx] ? bars[sigIdx].c : null,
+      exit: trade.exitPrice,
+      entry_time: bars[sigIdx] ? bars[sigIdx].t : null,
+      exit_time: future[trade.exitIndex] ? future[trade.exitIndex].t : null,
+      sl: state.usedSl,
+      tp: state.usedTp,
+      reason: trade.reason,
+    };
+    box.innerHTML = '<p class="muted small">Đang tạo ô giải thích cho lệnh này…</p>';
+    await renderExplain(box, engineTrade, d.timeframe, { onShowBar: focusKeyBar });
   }
 
   function renderResult({ choice, correct, r, trade, note }) {
     const d = state.drill;
     const qk = state.quick;
-    const rows = [];
-    rows.push([
+    const readRows = [];
+    readRows.push([
       'Lựa chọn của bạn',
       `<b>${escapeHtml(CHOICE_LABELS[choice] || String(choice))}</b>${note ? ` <span class="muted small">(${escapeHtml(note)})</span>` : ''}`,
     ]);
     const correctCls = d.correct === 'buy' ? 'pos' : d.correct === 'sell' ? 'neg' : '';
-    rows.push([
-      'Đáp án đúng',
+    readRows.push([
+      'Đáp án đúng theo sách',
       `<b class="${correctCls}">${escapeHtml(CHOICE_LABELS[d.correct] || String(d.correct))}</b>`,
     ]);
+    const outRows = [];
     if (trade) {
-      const rCls = trade.r > 0 ? 'pos' : trade.r < 0 ? 'neg' : '';
-      rows.push([
-        'Kết quả theo R',
-        `<b class="${rCls}">${fmtR(trade.r)}</b> — ${EXIT_LABELS[trade.reason] || trade.reason} ở nến tương lai thứ ${trade.exitIndex + 1} (giá ${formatPrice(trade.exitPrice)} USD)`,
+      outRows.push([
+        'Kết quả thật',
+        `<b class="${trade.r > 0 ? 'pos' : trade.r < 0 ? 'neg' : ''}">${fmtR(trade.r)}</b>`,
       ]);
+      outRows.push([
+        'Thoát lệnh',
+        `${EXIT_LABELS[trade.reason] || escapeHtml(String(trade.reason))} ở nến tương lai thứ ${trade.exitIndex + 1}, giá ${formatPrice(trade.exitPrice)} USD`,
+      ]);
+      const sigT = signalTime(d);
+      const futArr = Array.isArray(d.future) ? d.future : [];
+      const exitT = Number(futArr[trade.exitIndex] && futArr[trade.exitIndex].t);
+      if (sigT) {
+        outRows.push([
+          'Thời điểm vào lệnh',
+          escapeHtml(vnDateTime(sigT)),
+        ]);
+        if (isFinite(exitT) && exitT > 0) {
+          outRows.push(['Thời điểm thoát lệnh', escapeHtml(vnDateTime(exitT))]);
+        }
+      }
     } else if (choice === 'stand_aside') {
-      rows.push(['Kết quả', 'Không vào lệnh — không mất vốn, R = 0.']);
+      outRows.push(['Kết quả thật', 'Không vào lệnh — không mất vốn, R = 0.']);
     }
-    rows.push(['Số nến tương lai đã phát', `${d.future.length}`]);
+    const rangeSigT = signalTime(d);
+    const barsArr = Array.isArray(d.bars) ? d.bars : [];
+    const rangeTxt =
+      rangeSigT && barsArr.length && isFinite(Number(barsArr[0].t))
+        ? `Khoảng dữ liệu: ${escapeHtml(vnDate(barsArr[0].t))} → ${escapeHtml(vnDate(rangeSigT))} (giờ Việt Nam)`
+        : '';
+    /* Hai kết quả trái nhau: đọc đúng mà lệnh thua, hoặc đọc sai mà lệnh thắng.
+       Câu "đọc đúng chỉ nâng xác suất" phải theo thống kê thật của mẫu. */
+    const pstats = normalizePatternStats(d.stats, d.type);
+    let conflictNote = '';
+    if (trade) {
+      if (correct && trade.r < 0) {
+        conflictNote = patternLossNote(pstats);
+      } else if (!correct && trade.r > 0) {
+        conflictNote =
+          'Bạn đọc sai mẫu nhưng lệnh vẫn thắng — thị trường không luôn thưởng cho mẫu đẹp, đừng rút kết luận từ một lần may.';
+      }
+    }
     const desc = typeDescription(d.type);
     const checklist = Array.isArray(d.checklist) ? d.checklist.filter(Boolean) : [];
+    const idTxt = typeof d.id === 'string' && d.id ? escapeHtml(d.id) : '';
     q.result.innerHTML = `
-      <div class="drill-verdict ${correct ? 'ok' : 'bad'}">${correct ? '✔ Chính xác!' : '✘ Chưa chính xác'}</div>
+      <div class="drill-verdict ${correct ? 'ok' : 'bad'}">Đọc mẫu: ${correct ? '✔ đúng theo sách' : '✘ chưa đúng theo sách'}</div>
+      ${idTxt ? `<p class="muted small">Mã đề ${idTxt}</p>` : ''}
       <div class="table-wrap"><table class="table drill-result-table">
         <tbody>
-          ${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}
+          <tr class="drill-subrow"><th colspan="2">Đọc mẫu — đúng/sai theo sách</th></tr>
+          ${readRows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}
+          <tr class="drill-subrow"><th colspan="2">Kết quả thật — lời/lỗ theo R</th></tr>
+          ${outRows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}
+          <tr><th scope="row">Số nến tương lai đã phát</th><td>${d.future.length}</td></tr>
         </tbody>
       </table></div>
+      ${conflictNote ? `<p class="drill-note">${escapeHtml(conflictNote)}</p>` : ''}
+      ${rangeTxt ? `<p class="muted small">${rangeTxt}</p>` : ''}
+      <section class="drill-history">
+        <h3>Lịch sử của mẫu này (tính trên giá thật)</h3>
+        ${
+          pstats
+            ? `<div class="table-wrap"><table class="table">
+                <tbody>
+                  <tr><th scope="row">Số lần xuất hiện</th><td class="num">${fmtInt(Math.round(pstats.n))}</td></tr>
+                  <tr><th scope="row">Tỷ lệ thắng</th><td class="num">${pstats.win_pct === null ? '—' : `${pctVi(pstats.win_pct)}%`}</td></tr>
+                  <tr><th scope="row">Vào lệnh ngẫu nhiên cùng chiều</th><td class="num">${pstats.baseline_win_pct === null ? '—' : `${pctVi(pstats.baseline_win_pct)}%`}</td></tr>
+                  <tr><th scope="row">R trung bình</th><td class="num">${pstats.avg_r === null ? '—' : fmtR(pstats.avg_r)}</td></tr>
+                </tbody>
+              </table></div>`
+            : ''
+        }
+        <p class="muted small">${escapeHtml(patternHistoryComment(pstats))}</p>
+      </section>
       <h3>Loại tín hiệu: ${escapeHtml(drillTypeLabel(d))}</h3>
       ${desc ? `<p class="muted small">${escapeHtml(desc)}</p>` : ''}
       ${d.explanation ? `<p>${escapeHtml(String(d.explanation)).replaceAll('\n', '<br>')}</p>` : ''}
       ${checklist.length ? `<h3>Checklist tự kiểm</h3><ul class="drill-checklist">${checklist.map((c) => `<li>${escapeHtml(String(c))}</li>`).join('')}</ul>` : ''}
-      <p class="disclaimer">Kết quả sinh từ dữ liệu mô phỏng theo seed ${state.seed} — mang tính giáo dục, không phải khuyến nghị đầu tư.</p>
+      <section class="js-explain drill-explain"></section>
+      <p class="disclaimer">Đề cắt từ giá thật XAU/USD (nến đã đóng), phần tương lai là dữ liệu lịch sử có thật — mang tính giáo dục, không phải khuyến nghị đầu tư.</p>
       <div class="drill-next">
         ${qk && qk.done < qk.total ? `<button type="button" class="btn primary js-next-drill">Đề tiếp theo (${qk.done}/${qk.total})</button>` : ''}
         ${!qk ? '<button type="button" class="btn primary js-next-drill">Đề mới</button>' : ''}

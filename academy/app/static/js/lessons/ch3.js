@@ -111,7 +111,7 @@ export default {
       title: 'RSI và phân kỳ',
       minutes: 10,
       body: `<h3>RSI đo tốc độ, không đo hướng</h3>
-<p>RSI (Relative Strength Index – chỉ số sức mạnh tương đối) đo tốc độ biến động tăng/giảm của giá, dao động trong 0–100, mặc định tính trên 14 phiên. Quy ước quen thuộc: trên 70 là vùng quá mua, dưới 30 là vùng quá bán. Nhưng trong trend mạnh của vàng, RSI có thể nằm trên 70 hàng chục phiên trong khi giá vẫn lập đỉnh mới. RSI 78 trên D1 trong một đợt tăng mạnh không phải tín hiệu bán; nó nói động lượng đang rất mạnh và giá có thể còn chạy.</p>
+<p>RSI (Relative Strength Index – chỉ số sức mạnh tương đối) đo tốc độ biến động tăng/giảm của giá, dao động trong 0–100, mặc định tính trên 14 phiên. Quy ước quen thuộc: trên 70 là vùng quá mua, dưới 30 là vùng quá bán. Nhưng trong trend mạnh của vàng, RSI có thể nằm trên 70 nhiều phiên liền trong khi giá vẫn lập đỉnh mới: tháng 9–10/2025, RSI ngày nằm trên 70 suốt 22 phiên liền trong khi vàng vẫn tăng. RSI 78 trên D1 trong một đợt tăng mạnh không phải tín hiệu bán; nó nói động lượng đang rất mạnh và giá có thể còn chạy.</p>
 <h3>Phân kỳ</h3>
 <p><strong>Phân kỳ âm</strong>: giá lập đỉnh cao hơn nhưng RSI lập đỉnh thấp hơn. Ví dụ XAU/USD H4: đỉnh giá 2.360 với RSI 72, sau đó đỉnh 2.375 với RSI 63 — cú leo mới tốn nhiều sức hơn nhưng sinh ít kết quả hơn. <strong>Phân kỳ dương</strong>: giá lập đáy thấp hơn (2.280 rồi 2.270) nhưng RSI cao hơn (26 rồi 34) — phe bán đang mất đà. Phân kỳ là <em>cảnh báo động lượng</em>, không phải lệnh mua hay bán.</p>
 <h3>Cách dùng an toàn</h3>
@@ -129,6 +129,9 @@ export default {
         'RSI trên 70 hay dưới 30 chỉ là trạng thái, không phải lệnh.',
         'Phân kỳ so sánh hai đỉnh (hoặc hai đáy) liên tiếp của giá với RSI.',
         'Luôn chờ xác nhận của giá sau phân kỳ trước khi hành động.',
+      ],
+      sources: [
+        { title: 'Tính từ giá XAU/USD thật của trang, từ 2013', url: '#/phan-tich' },
       ],
     },
     {
@@ -162,7 +165,7 @@ export default {
       title: 'Bollinger Bands — băng biến động',
       minutes: 10,
       body: `<h3>Cách tạo băng</h3>
-<p>Bollinger Bands vẽ SMA20 ở giữa, hai băng trên và dưới cách ±2 độ lệch chuẩn. Khi biến động bình thường, khoảng 95% giá nằm trong băng. Băng rộng = biến động lớn; băng hẹp = thị trường yên tĩnh. Với XAU/USD H1 đang yên tĩnh, băng có thể chỉ rộng 6–8 USD quanh 2.320; trong phiên công bố NFP, băng có thể nở ra gấp ba lần chỉ trong vài nến.</p>
+<p>Bollinger Bands vẽ SMA20 ở giữa, hai băng trên và dưới cách ±2 độ lệch chuẩn. Cách hiểu phổ biến là gần như mọi giá đều nằm trong băng, nhưng đó là giả định phân phối chuẩn — giá thật không tuân theo. Kiểm trên giá vàng từ 2013 tới nay: chỉ khoảng 87% nến đóng cửa nằm trong băng (M15, H1, H4 đều gần 87%, D1 86%). Nghĩa là cứ khoảng 8 nến lại có 1 nến đóng ngoài băng, nên chạm hay vượt băng không phải tín hiệu đảo chiều. Băng rộng = biến động lớn; băng hẹp = thị trường yên tĩnh. Ví dụ ở vùng giá 2.320 (giai đoạn giá thấp), băng H1 đang yên tĩnh có thể chỉ rộng 6–8 USD; nay vùng giá cao hơn nhiều nên băng rộng hơn nhiều; trong phiên công bố NFP, băng có thể nở ra gấp ba lần chỉ trong vài nến.</p>
 <h3>Squeeze và cú bung</h3>
 <p>Khi băng hẹp dần về mức hiếm thấy trong vài tuần (squeeze), thị trường đang nén năng lượng. Squeeze <strong>không nói hướng</strong>: giá có thể bung lên hoặc xuống, thường kèm một sự kiện. Cách xử lý an toàn: đánh dấu hai biên, chờ nến đóng cửa ra ngoài băng kèm băng nở nhanh, rồi mới cân nhắc theo hướng đó — không đặt cược trước.</p>
 <h3>Đi dọc biên</h3>
@@ -179,17 +182,20 @@ export default {
         'Squeeze báo hiệu sắp bung nhưng không cho biết chiều bung.',
         'Trong trend, chạm biên là tín hiệu tiếp diễn; trong side mới là tín hiệu hồi.',
       ],
+      sources: [
+        { title: 'Tính từ giá XAU/USD thật của trang, từ 2013', url: '#/phan-tich' },
+      ],
     },
     {
       id: 'ch3-l8',
       title: 'ATR và đặt dừng lỗ theo biến động',
       minutes: 12,
       body: `<h3>ATR là gì</h3>
-<p>True range của một nến = max(cao − thấp, |cao − đóng nến trước|, |thấp − đóng nến trước|); ATR là trung bình true range của 14 nến. ATR trả lời câu hỏi: "một nến thường đi được bao nhiêu USD?". Tham khảo trên XAU/USD: ATR H1 ≈ 6,5 USD, ATR H4 ≈ 8–12 USD, ATR D1 ≈ 25–35 USD tùy giai đoạn. Con số thay đổi theo thời gian, luôn đọc ATR hiện tại chứ không nhớ đại.</p>
+<p>True range của một nến = max(cao − thấp, |cao − đóng nến trước|, |thấp − đóng nến trước|); ATR là trung bình true range của 14 nến. ATR trả lời câu hỏi: "một nến thường đi được bao nhiêu USD?". Tham khảo trên XAU/USD: tháng 11–12/2026, ATR(14) khoảng 9 USD (M15), 19 USD (H1), 40 USD (H4) và 98 USD (D1); năm 2023 chỉ khoảng 2, 4, 8,5 và 24 USD. Quy ra tỷ lệ giá, mức điển hình từ 2013 là khoảng 0,13% (M15), 0,24% (H1), 0,5% (H4) và 1,35% (D1). Con số thay đổi rất mạnh theo giai đoạn: luôn đọc ATR hiện tại, đừng nhớ con số cũ.</p>
 <h3>Đặt SL theo biến động</h3>
-<p>SL cố định "cách 3 USD cho chắc" sẽ bị quét rất nhanh khi ATR H4 là 8 USD, vì nhiễu bình thường đã đủ chạm. Quy tắc phổ biến: khoảng cách SL = 1,5–2,0 × ATR từ giá vào, sau đó neo vào cấu trúc (dưới đáy gần nhất) nếu cấu trúc xa hơn. Ví dụ: mua 2.320, ATR H4 = 8,0, chọn 1,5×ATR → SL = 2.320 − 12 = 2.308; nếu đáy gần nhất là 2.305 (nằm dưới 2.308, tức xa hơn), đẩy SL xuống dưới đáy, khoảng 2.302–2.303, đừng ép gần lại cho "gọn".</p>
+<p>SL cố định "cách 3 USD cho chắc" sẽ bị quét rất nhanh khi nhiễu bình thường mỗi nến đã lớn hơn vậy. Quy tắc phổ biến: khoảng cách SL = 1,5–2,0 × ATR từ giá vào, sau đó neo vào cấu trúc (dưới đáy gần nhất) nếu cấu trúc xa hơn. Ví dụ giả định để tập tính toán: mua 2.320, ATR H4 = 8,0, chọn 1,5×ATR → SL = 2.320 − 12 = 2.308; nếu đáy gần nhất là 2.305 (nằm dưới 2.308, tức xa hơn), đẩy SL xuống dưới đáy, khoảng 2.302–2.303, đừng ép gần lại cho "gọn".</p>
 <h3>Từ SL đến khối lượng lệnh</h3>
-<p>Biết khoảng cách SL mới tính được lot. Rủi ro cho phép 1% trên tài khoản 10.000 USD là 100 USD. SL cách 12 USD/oz; mỗi lot (100 oz) đi 1 USD = 100 USD, nên 12 USD tương đương 1.200 USD/lot. Khối lượng = 100 ÷ 1.200 ≈ 0,08 lot. ATR lớn → SL xa → lot nhỏ. Đây là lý do vàng không thể giao dịch với khối lượng như cặp ngoại tệ chậm.</p>
+<p>Biết khoảng cách SL mới tính được lot. Ví dụ giả định (giữ nguyên số tròn ở trên, không phải ATR hiện tại): rủi ro cho phép 1% trên tài khoản 10.000 USD là 100 USD. SL cách 12 USD/oz; mỗi lot (100 oz) đi 1 USD = 100 USD, nên 12 USD tương đương 1.200 USD/lot. Khối lượng = 100 ÷ 1.200 ≈ 0,08 lot. ATR lớn → SL xa → lot nhỏ. Đây là lý do vàng không thể giao dịch với khối lượng như cặp ngoại tệ chậm.</p>
 <h3>Cảnh báo</h3>
 <ul>
 <li>ATR giãn vọt quanh tin CPI, NFP, FOMC: cùng công thức, khoảng cách phải nới ra, hoặc tạm đứng ngoài.</li>
@@ -201,6 +207,9 @@ export default {
         'SL theo ATR (1,5–2×) tránh bị nhiễu bình thường quét.',
         'Khối lượng lệnh tính từ khoảng cách SL, không chọn lot trước rồi ép SL.',
       ],
+      sources: [
+        { title: 'Tính từ giá XAU/USD thật của trang, từ 2013', url: '#/phan-tich' },
+      ],
     },
     {
       id: 'ch3-l9',
@@ -209,7 +218,7 @@ export default {
       body: `<h3>Vẽ đúng sóng</h3>
 <p>Fibonacci thoái lui đo một nhịp giá rõ ràng. Trong xu hướng tăng, kéo công cụ từ đáy sóng lên đỉnh sóng; các mức 23,6%, 38,2%, 50%, 61,8% sẽ đánh dấu vùng giá có thể dừng nếu thị trường điều chỉnh. Ví dụ XAU/USD: đáy 2.280, đỉnh 2.360, biên độ 80 USD. Mức thoái lui tương ứng: 38,2% → 2.329,4; 50% → 2.320,0; 61,8% → 2.310,6.</p>
 <h3>Vùng hội tụ mới đáng chú ý</h3>
-<p>Một mức Fib lẻ loi không đáng tin. Sức mạnh xuất hiện khi nó trùng bằng chứng khác: mức 61,8% của ví dụ (2.310,6) nằm ngay trong vùng hỗ trợ cũ 2.308–2.312 → vùng "Fib + cấu trúc" quan trọng hơn hẳn một đường đơn. Thực nghiệm trên vàng cho thấy trend khỏe thường dừng ở dải 50–61,8%; điều chỉnh xuyên sâu hơn 78,6% là dấu hiệu sóng gốc đã hỏng và nên xem lại toàn bộ bối cảnh.</p>
+<p>Một mức Fib lẻ loi không đáng tin. Sức mạnh xuất hiện khi nó trùng bằng chứng khác: mức 61,8% của ví dụ (2.310,6) nằm ngay trong vùng hỗ trợ cũ 2.308–2.312 → vùng "Fib + cấu trúc" quan trọng hơn hẳn một đường đơn. Kiểm tra 837 nhịp hồi trên H4 từ 2013 cho thấy độ sâu nhịp hồi rải khá đều từ 30% tới 80% — không mức Fibonacci nào được giá tôn trọng hơn hẳn. Hãy dùng Fibonacci như cách chia vùng để lập kế hoạch, và chỉ tin khi trùng cấu trúc giá. Hồi sâu hơn khoảng 80% nghĩa là phần lớn nhịp tăng đã mất, nên xem lại bối cảnh.</p>
 <h3>Mở rộng để tìm mục tiêu</h3>
 <p>Sau khi sóng điều chỉnh kết thúc ở 2.320 và giá quay lên, mục tiêu mở rộng thường dùng là 1,618 × biên độ sóng gốc tính từ đáy: 2.280 + 1,618 × 80 ≈ 2.409,4. Người thực hành thận trọng hơn lấy 1,272 (≈ 2.381,8) làm mục tiêu đầu, chốt từng phần khi tới, và chỉ coi 2,618 có ý nghĩa trong cú bung cực mạnh kèm tin lớn.</p>
 <h3>Cảnh báo</h3>
@@ -220,8 +229,11 @@ export default {
 </ul>`,
       keyPoints: [
         'Vẽ Fib theo chiều sóng chính: đáy lên đỉnh trong tăng, đỉnh xuống đáy trong giảm.',
-        'Mức 50–61,8% trùng cấu trúc cũ là vùng theo dõi vào theo trend.',
+        'Dùng Fib để chia vùng lập kế hoạch; chỉ tin mức trùng cấu trúc giá, hồi sâu hơn ~80% là mất phần lớn nhịp gốc.',
         'Mở rộng 1,272–1,618 là mục tiêu ước lượng, không phải cam kết sẽ tới.',
+      ],
+      sources: [
+        { title: 'Tính từ giá XAU/USD thật của trang, từ 2013', url: '#/phan-tich' },
       ],
     },
     {

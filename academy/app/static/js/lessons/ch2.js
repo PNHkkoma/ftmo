@@ -96,7 +96,7 @@ export default {
       title: 'Swap qua đêm — chi phí của việc "để lệnh ngủ"',
       minutes: 5,
       body: `
-        <p>Khi bạn giữ một lệnh XAU/USD qua "ngày giao dịch mới" của sàn — thường vào khoảng <strong>04:00–05:00 sáng giờ Việt Nam</strong> tùy sàn — tài khoản của bạn bị cộng hoặc trừ một khoản gọi là <strong>swap</strong>. Đó không phải phí tùy tiện: vàng giao ngay thanh toán sau 2 ngày (T+2), và khi cuốn sang ngày định giá kế tiếp, chênh lệch lãi suất giữa đồng USD và chi phí mượn vàng được trừ vào giá trị hợp đồng. Sàn quy khoản đó về tiền trong tài khoản của bạn.</p>
+        <p>Khi bạn giữ một lệnh XAU/USD qua "ngày giao dịch mới" của sàn — thường vào khoảng <strong>05:00–06:00 sáng giờ Việt Nam mùa đông (04:00–05:00 mùa hè)</strong> — tài khoản của bạn bị cộng hoặc trừ một khoản gọi là <strong>swap</strong>. Đó không phải phí tùy tiện: vàng giao ngay thanh toán sau 2 ngày (T+2), và khi cuốn sang ngày định giá kế tiếp, chênh lệch lãi suất giữa đồng USD và chi phí mượn vàng được trừ vào giá trị hợp đồng. Sàn quy khoản đó về tiền trong tài khoản của bạn.</p>
         <h3>Swap dương hay âm?</h3>
         <ul>
           <li>Với vàng, khi lãi suất USD cao, <strong>swap lệnh buy thường âm</strong> (bạn phải trả) vì chi phí giữ vàng qua đêm cộng lãi suất vốn.</li>
@@ -106,11 +106,11 @@ export default {
         <h3>Ví dụ số</h3>
         <p>Giả sử swap buy của XAU/USD là <code>−18 USD/lot/đêm</code>. Bạn giữ 0,5 lot buy trong 12 ngày: swap = <code>−18 × 0,5 × 12 = −108 USD</code>. Nếu lệnh chỉ lãi 80 USD theo giá, bạn vẫn <strong>lỗ ròng 28 USD</strong> sau swap. Swap âm hoạt động như một chiếc taxi chạy bấm đồng hồ — càng để lâu, càng trả nhiều, dù xe đứng yên.</p>
         <h3>Triple swap — thứ Tư nhân ba</h3>
-        <p>Vì hợp đồng T+2 không định giá vào cuối tuần, lệnh còn giữ qua điểm chuyển ngày <strong>thứ Tư</strong> theo giờ New York — tức khoảng <strong>04:00–05:00 sáng thứ Năm giờ Việt Nam</strong> — bị tính swap <strong>gấp 3</strong> để bù cho thứ Bảy và Chủ nhật. Người mới hay bất ngờ khi thấy sáng thứ Năm tài khoản trừ một khoản lớn bất thường — đó không phải lỗi, đó là triple swap.</p>
+        <p>Vì hợp đồng T+2 không định giá vào cuối tuần, lệnh còn giữ qua điểm chuyển ngày <strong>thứ Tư</strong> theo giờ New York — tức khoảng <strong>05:00–06:00 sáng thứ Năm giờ Việt Nam mùa đông (04:00–05:00 mùa hè)</strong> — bị tính swap <strong>gấp 3</strong> để bù cho thứ Bảy và Chủ nhật. Người mới hay bất ngờ khi thấy sáng thứ Năm tài khoản trừ một khoản lớn bất thường — đó không phải lỗi, đó là triple swap.</p>
         <p><strong>Cảnh báo:</strong> giao dịch trong ngày gần như không đụng tới swap, nhưng chiến lược giữ lệnh nhiều ngày bắt buộc phải cộng swap vào kế hoạch lãi/lỗ. Và đừng giữ lệnh qua đêm chỉ vì "mong nó quay về" — thời gian giữ lâu hơn không cải thiện một lệnh sai, nó chỉ cộng thêm chi phí.</p>
       `,
       keyPoints: [
-        'Giữ lệnh qua điểm chuyển ngày (~04:00–05:00 sáng giờ VN) là bị tính swap.',
+        'Giữ lệnh qua điểm chuyển ngày (~05:00–06:00 sáng giờ VN mùa đông, 04:00–05:00 mùa hè) là bị tính swap.',
         'Swap buy vàng thường âm khi lãi suất USD cao; sell có thể dương hoặc âm — xem bảng swap của sàn.',
         'Thứ Tư swap tính gấp 3 để bù cuối tuần; swap phải nằm trong kế hoạch của lệnh giữ dài.',
       ],
@@ -150,7 +150,7 @@ export default {
       title: 'Phiên Á, Âu, Mỹ và giờ thanh khoản theo giờ Việt Nam',
       minutes: 6,
       body: `
-        <p>Thị trường vàng giấy chạy gần như 24 giờ mỗi ngày, 5 ngày mỗi tuần: mở từ sáng thứ Hai giờ VN, nghỉ một khung ngắn khoảng <strong>05:00–06:00 sáng</strong> hằng ngày, và nghỉ cả cuối tuần từ sáng thứ Bảy đến sáng thứ Hai. Nhưng "mở 24 giờ" không có nghĩa "chất lượng như nhau 24 giờ" — thanh khoản dồn về vài khung giờ chính.</p>
+        <p>Thị trường vàng giấy chạy gần như 24 giờ mỗi ngày, 5 ngày mỗi tuần: mở từ sáng thứ Hai giờ VN, nghỉ một khung ngắn hằng ngày — khoảng <strong>05:00–06:00 sáng giờ VN mùa đông</strong> và <strong>04:00–05:00 mùa hè</strong> — và nghỉ cả cuối tuần từ sáng thứ Bảy đến sáng thứ Hai. Nhưng "mở 24 giờ" không có nghĩa "chất lượng như nhau 24 giờ" — thanh khoản dồn về vài khung giờ chính.</p>
         <h3>Bản đồ phiên theo giờ Việt Nam (UTC+7)</h3>
         <table>
           <tr><td><strong>Phiên</strong></td><td><strong>Giờ VN (ước lệ)</strong></td><td><strong>Đặc điểm</strong></td></tr>
@@ -164,12 +164,12 @@ export default {
         <ul>
           <li><strong>20:30 VN</strong> (mùa đông): khung dữ liệu Mỹ (CPI, NFP, PCE...). NFP thường vào thứ Sáu đầu tháng.</li>
           <li><strong>02:00–02:30 VN</strong> hôm sau: công bố và họp báo FOMC — tin nặng nhất với vàng.</li>
-          <li><strong>04:00–07:00 sáng VN</strong> (cuối phiên Mỹ, giờ nghỉ rollover và đầu phiên Sydney): thanh khoản mỏng nhất — giá dễ di chuyển giật mạnh, bất thường rồi bật ngược.</li>
+          <li><strong>04:00–07:00 sáng VN</strong> (cuối phiên Mỹ, giờ nghỉ rollover và đầu phiên Sydney): thanh khoản mỏng nhất — khung nghỉ hằng ngày nằm ở đây (05:00–06:00 mùa đông, 04:00–05:00 mùa hè); giá dễ di chuyển giật mạnh, bất thường rồi bật ngược.</li>
         </ul>
         <p><strong>Cảnh báo:</strong> người mới nên giao dịch ở khung thanh khoản cao (spread hẹp, khớp lệnh êm) và tuyệt đối tránh đặt lệnh mới trong vài phút quanh tin lớn. Giờ vắng khách không phải cơ hội "được giá tốt" — đó là lúc bạn trả spread đắt và chịu trượt giá nhiều nhất.</p>
       `,
       keyPoints: [
-        'Thị trường vàng chạy 24/5, nghỉ ~05:00–06:00 sáng giờ VN và cả cuối tuần.',
+        'Thị trường vàng chạy 24/5, nghỉ hằng ngày ~05:00–06:00 sáng giờ VN mùa đông (04:00–05:00 mùa hè) và cả cuối tuần.',
         'Khung 20:00–23:30 giờ VN (giao London–New York) là lúc thanh khoản cao nhất, spread hẹp nhất.',
         'Dữ liệu Mỹ 20:30 VN, FOMC 02:00 VN hôm sau; mùa hè các mốc dời sớm ~1 tiếng.',
       ],

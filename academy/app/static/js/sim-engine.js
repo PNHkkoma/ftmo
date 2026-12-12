@@ -181,7 +181,8 @@ export class PaperAccount {
     for (const pos of this._positions.slice()) {
       if (pos.side === 'buy') {
         if (pos.sl !== null && gapOpen !== null && gapOpen < pos.sl) {
-          this._settle(pos, gapOpen - gapHalf - gapSlip, { time: bar.t, reason: 'sl_gap' });
+          // Gap nhảy qua SL: khớp ở giá mở nến, reason vẫn là "sl" theo hợp đồng.
+          this._settle(pos, gapOpen - gapHalf - gapSlip, { time: bar.t, reason: 'sl' });
         } else if (pos.sl !== null && isFinite(low) && low <= pos.sl) {
           this._settle(pos, pos.sl, { time: bar.t, reason: 'sl' });
         } else if (pos.tp !== null && isFinite(high) && high >= pos.tp) {
@@ -189,7 +190,7 @@ export class PaperAccount {
         }
       } else {
         if (pos.sl !== null && gapOpen !== null && gapOpen > pos.sl) {
-          this._settle(pos, gapOpen + gapHalf + gapSlip, { time: bar.t, reason: 'sl_gap' });
+          this._settle(pos, gapOpen + gapHalf + gapSlip, { time: bar.t, reason: 'sl' });
         } else if (pos.sl !== null && isFinite(high) && high >= pos.sl) {
           this._settle(pos, pos.sl, { time: bar.t, reason: 'sl' });
         } else if (pos.tp !== null && isFinite(low) && low <= pos.tp) {
@@ -230,7 +231,7 @@ export class PaperAccount {
       if (!worst) return;
       const exit = this._exitPrice(worst.side);
       if (exit === null || !isFinite(exit) || exit <= 0) return;
-      this._settle(worst, exit, { time: this._lastTime, reason: 'stop_out' });
+      this._settle(worst, exit, { time: this._lastTime, reason: 'stopout' });
     }
   }
 
@@ -239,10 +240,15 @@ export class PaperAccount {
     const pnl = (exitPrice - pos.openPrice) * OZ_PER_LOT * pos.lots * dir;
     this._balance += pnl;
     this._positions = this._positions.filter((p) => p.id !== pos.id);
+    // reason theo hợp đồng /api/explain: "sl" | "tp" | "manual" | "stopout" | "end".
+    // entry_time/exit_time là epoch giờ MỞ nến vào/ra (giây).
     this._closed.push({
       ...pos,
       closePrice: exitPrice,
+      openTime: pos.openTime ?? null,
       closeTime: time === undefined ? null : time,
+      entry_time: pos.openTime ?? null,
+      exit_time: time === undefined ? null : time,
       pnl,
       reason: reason || 'manual',
     });

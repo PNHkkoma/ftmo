@@ -1,0 +1,314 @@
+/* ===== library.css — trang Sự kiện, Huyền thoại, và phần nối thêm cho
+   Luyện tín hiệu / Phân tích (V2). Dùng đúng token màu của app.css. ---- */
+
+/* ---- Chân trang: dòng trạng thái dữ liệu ---- */
+
+.footer-data { margin: 0 0 4px; }
+
+/* ---- Lọc dạng chip (Sự kiện, dùng lại ở nơi khác nếu cần) ---- */
+
+.evt-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.lib-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lib-chip:hover { border-color: #cfcaba; background: #fbfaf8; }
+.lib-chip.active {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* ---- Sự kiện: dòng thời gian ---- */
+
+.evt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+.evt-list::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--line);
+}
+.evt-item {
+  position: relative;
+  margin-left: 22px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.evt-item::before {
+  content: '';
+  position: absolute;
+  left: -22px;
+  top: 20px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.evt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+.evt-when {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.evt-item h3 { margin: 0 0 6px; font-size: 16.5px; }
+.evt-body { margin: 0 0 8px; font-size: 14px; color: var(--ink); }
+.evt-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+.evt-nums b { font-variant-numeric: tabular-nums; }
+.evt-nums b.pos { color: var(--green); }
+.evt-nums b.neg { color: var(--red); }
+.evt-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+  margin-bottom: 4px;
+}
+.evt-experts, .evt-sources { margin-bottom: 8px; font-size: 13.5px; }
+.evt-experts ul, .evt-sources ul { margin: 0; padding-left: 18px; }
+.evt-experts li { margin-bottom: 3px; }
+.evt-sources a { word-break: break-word; font-size: 13px; }
+.evt-actions { margin-top: 4px; }
+
+/* ---- Huyền thoại: thẻ + chi tiết ---- */
+
+.lg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-auto-flow: row dense;
+  gap: 14px;
+}
+.lg-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+}
+/* Thẻ đang mở chiếm trọn chiều ngang lưới: thẻ bên cạnh giữ nguyên cỡ,
+   không bị kéo dài trống theo chiều cao của thẻ mở. */
+.lg-card.lg-open { grid-column: 1 / -1; }
+.lg-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.lg-card-title { min-width: 0; }
+.lg-card-title h3 { margin: 0 0 4px; font-size: 17px; }
+.lg-card-title p { margin: 0; }
+.lg-detail {
+  margin-top: 12px;
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+}
+.lg-detail h4 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+.lg-detail h4:first-child { margin-top: 0; }
+.lg-lesson {
+  background: var(--gold-soft);
+  border: 1px solid #e4d3a6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0;
+}
+.lg-caution {
+  background: var(--red-soft);
+  border: 1px solid #ecd0c9;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0;
+}
+.lg-apply { margin: 0; padding-left: 20px; }
+.lg-apply li { margin-bottom: 3px; }
+.lg-experts { margin: 0; padding-left: 20px; font-size: 13.5px; }
+.lg-exp { margin-top: 12px; }
+.lg-exp h4 { margin-top: 0; }
+.lg-conclusion {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13.5px;
+}
+.lg-related .badge { margin: 0 4px 4px 0; text-decoration: none; }
+.lg-sources { margin: 0; padding-left: 20px; font-size: 13px; }
+.lg-sources a { word-break: break-word; }
+
+/* ---- Luyện tín hiệu: hai kết quả, lịch sử mẫu, ô giải thích ---- */
+
+.drill-result-table .drill-subrow th {
+  padding-top: 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  border-bottom: 1px solid var(--line);
+}
+.drill-note {
+  margin: 10px 0;
+  padding: 10px 12px;
+  background: var(--gold-soft);
+  border: 1px solid #e4d3a6;
+  border-radius: 8px;
+  font-size: 13.5px;
+}
+.drill-history {
+  margin: 14px 0;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.drill-history h3 { margin: 0 0 8px; font-size: 15px; }
+.drill-explain { margin: 12px 0; }
+
+/* ---- Phân tích: chọn thời điểm + các khối tin ---- */
+
+.an-at-row { display: flex; gap: 8px; }
+.an-at-row input { flex: 1 1 auto; width: auto; min-width: 215px; }
+.an-range-note { flex: 1 1 100%; margin: 0; }
+
+.an-auto-note {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.an-auto-note li {
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.an-auto-note b { color: var(--ink); }
+
+.an-news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.an-news-item {
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.an-news-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 4px;
+}
+.an-news-time {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.an-news-title { font-weight: 600; margin-bottom: 2px; }
+.an-news-nums { font-size: 13px; color: var(--ink-soft); margin-bottom: 2px; }
+.an-news-body { font-size: 13.5px; margin: 4px 0 0; }
+.an-move {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.an-move.pos { color: var(--green); }
+.an-move.neg { color: var(--red); }
+
+.an-lookback {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+.an-lookback summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-family: var(--font-title);
+  font-size: 16px;
+  color: var(--ink);
+}
+.an-lookback summary:hover { color: var(--green); }
+.an-lookback-body { margin-top: 10px; }
+
+/* ---- Responsive ---- */
+
+@media (max-width: 640px) {
+  .lg-grid { grid-template-columns: 1fr; }
+  .evt-item { margin-left: 18px; padding: 12px; }
+  .evt-item::before { left: -18px; }
+  .evt-list::before { left: 3px; }
+  .an-at-row { flex-wrap: wrap; }
+  .an-at-row input { flex: 1 1 100%; }
+}

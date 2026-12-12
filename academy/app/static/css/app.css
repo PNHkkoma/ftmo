@@ -495,5 +495,28 @@ input:focus, select:focus, textarea:focus {
 
 /* ===== Nối thêm CSS từ các việc sau vào đây ===== */
 /* learn+track */
+
+/* Khối "Nguồn" cuối mỗi bài học (learn) */
+.lesson-sources {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lesson-sources h2 {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+  margin: 0 0 6px;
+}
+.lesson-sources ul { margin: 0; padding-left: 20px; }
+.lesson-sources li { margin: 2px 0; font-size: 13.5px; }
+.lesson-sources a { word-break: break-word; }
+.lesson-num-note { margin-top: 12px; }
+
 /* demo+scenarios */
 /* analysis */

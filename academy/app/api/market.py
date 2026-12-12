@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.services import market_data, price_feed
+from app.services.market_data import DataUnavailable
 from app.services.rate_limit import RateLimiter
 
 router = APIRouter()
@@ -12,8 +13,6 @@ PRICE_LIMIT_PER_MINUTE = 60
 limiter = RateLimiter(limit=PRICE_LIMIT_PER_MINUTE, window_seconds=60.0)
 
 Timeframe = Literal["M15", "H1", "H4", "D1"]
-Regime = Literal["auto", "trend_up", "trend_down", "range", "volatile"]
-Source = Literal["sim", "real"]
 Window = Literal["latest", "random"]
 
 
@@ -37,21 +36,24 @@ def api_history(
     timeframe: Timeframe = Query(default="H1"),
     bars: int = Query(default=200, ge=50, le=2000),
     seed: int = Query(default=0, ge=0, le=2147483647),
-    regime: Regime = Query(default="auto"),
-    source: Source = Query(default="sim"),
     window: Window = Query(default="latest"),
+    year: int | None = Query(default=None, ge=2013, le=2100),
 ) -> dict:
-    result = market_data.load_history_with_source(
-        timeframe, bars, seed, regime, source=source, window=window
-    )
+    """Nến thật cho luyện tập; thiếu dữ liệu trả 503 với lời giải thích tiếng Việt."""
+    try:
+        result = market_data.history(timeframe, bars, seed, window=window, year=year)
+    except DataUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     return {
         "timeframe": timeframe,
-        "simulated": result["simulated"],
-        "source": result["source"],
-        "notice": result["notice"],
         "period": result["period"],
         "bars": result["bars"],
     }
+
+
+@router.get("/api/status")
+def api_status() -> dict:
+    return market_data.status()
 
 
 @router.get("/api/market/sources")

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app.services import signals as signals_service
+from app.services.market_data import DataUnavailable
 
 router = APIRouter()
 
@@ -22,3 +23,5 @@ def api_signal_drill(
             status_code=422,
             detail=f"Loại tín hiệu không hỗ trợ: {signal_type}",
         ) from None
+    except DataUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None

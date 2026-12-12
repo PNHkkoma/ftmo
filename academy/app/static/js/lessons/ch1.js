@@ -14,11 +14,11 @@ export default {
 <p>Trước khi học đọc biểu đồ hay đặt lệnh, hãy trả lời câu hỏi gốc: <strong>vàng là gì và vì sao đáng giá?</strong> Hiểu đúng giúp bạn không bị cuốn theo lời đồn.</p>
 
 <h3>Vàng là gì?</h3>
-<p>Vàng (Au) là <strong>kim loại quý</strong>: hiếm, không gỉ sét, gần như không phản ứng với hóa chất. Toàn bộ vàng từng khai thác ước tính xếp vừa một khối lập phương ~22 mét mỗi cạnh — rất nhỏ so với khối lượng tiền tệ toàn cầu. Độ hiếm không thể "in thêm" như tiền giấy; đó là nền tảng của giá trị.</p>
+<p>Vàng (Au) là <strong>kim loại quý</strong>: hiếm, không gỉ sét, gần như không phản ứng với hóa chất. Toàn bộ vàng từng khai thác ước tính xếp vừa một khối lập phương khoảng 22–23 mét mỗi cạnh — rất nhỏ so với khối lượng tiền tệ toàn cầu. Độ hiếm không thể "in thêm" như tiền giấy; đó là nền tảng của giá trị.</p>
 
 <h3>Vì sao vàng có giá trị?</h3>
 <ul>
-  <li><strong>Hiếm thật:</strong> thế giới chỉ khai thác thêm khoảng 3.000–3.600 tấn mỗi năm, tăng rất chậm so với lượng đã có.</li>
+  <li><strong>Hiếm thật:</strong> thế giới khai thác thêm khoảng 3.600–3.700 tấn mỗi năm (2025: khoảng 3.672 tấn), tăng rất chậm so với lượng đã có.</li>
   <li><strong>Bền vĩnh cửu:</strong> vàng không hỏng, không hết hạn; trang sức thời Ai Cập cổ đại ngày nay vẫn nguyên là vàng.</li>
   <li><strong>Được chấp nhận toàn cầu:</strong> ngân hàng trung ương, quỹ đầu tư và người dân nhiều nước cùng định giá theo trọng lượng và độ tinh khiết.</li>
   <li><strong>Có nhu cầu thực:</strong> trang sức, công nghệ (điện tử) và dự trữ ngân hàng trung ương.</li>
@@ -41,6 +41,9 @@ export default {
         'Giá vàng thế giới báo theo USD/oz (XAU/USD); từ đó quy đổi ra gram, chỉ, lượng.',
         'Khi lãi suất thực cao, chi phí cơ hội của việc giữ vàng tăng — đây là động lực giá quan trọng.',
       ],
+      sources: [
+        { title: 'Hội đồng Vàng Thế giới – lượng vàng trên mặt đất', url: 'https://www.gold.org/goldhub/data/how-much-gold' },
+      ],
     },
     {
       id: 'ch1-l2',
@@ -57,11 +60,11 @@ export default {
 
 <h3>Các mốc đáng nhớ thời giá tự do</h3>
 <ul>
-  <li><strong>1980–2000:</strong> lãi suất thực cao, vàng đi ngang rồi giảm, đáy ~255 USD/oz (1999).</li>
+  <li><strong>1980–2000:</strong> lãi suất thực cao, vàng đi ngang rồi giảm, đáy khoảng 253 USD/oz (1999).</li>
   <li><strong>2001–2011:</strong> USD yếu, khủng hoảng 2008 — vàng lên ~1.900 USD/oz (2011).</li>
   <li><strong>2011–2015:</strong> Fed rút stimulus — vàng về ~1.050 USD/oz.</li>
   <li><strong>2020:</strong> dịch COVID-19, lãi suất về 0 — vàng lần đầu vượt <strong>2.000 USD/oz</strong>.</li>
-  <li><strong>2022 đến nay:</strong> ngân hàng trung ương mua vàng kỷ lục trên 1.000 tấn/năm nhiều năm liền, địa chính trị căng thẳng — giá lập các đỉnh cao mới trong vùng vài nghìn USD/oz.</li>
+  <li><strong>2022 đến nay:</strong> ngân hàng trung ương mua trên 1.000 tấn mỗi năm trong giai đoạn 2022–2024. Giá vàng lập đỉnh gần 5.600 USD/oz cuối tháng 1/2026, rồi giảm mạnh, có lúc dưới 3.430 USD (tháng 11/2026), khi lạm phát quay lại và Fed tăng lãi suất trở lại từ tháng 9/2026.</li>
 </ul>
 
 <h3>Ngày nay: vàng trong hệ thống không bản vị</h3>
@@ -72,8 +75,12 @@ export default {
       keyPoints: [
         'Bản vị vàng: tiền được cam kết đổi ra vàng theo tỷ lệ cố định; sụp đổ vì cản trở chính sách tiền tệ.',
         'Bretton Woods 1944 neo USD vào vàng ở 35 USD/oz; 1971 Nixon chấm dứt, giá vàng thả nổi.',
-        'Các mốc: đỉnh ~850 USD/oz (1980), đáy ~255 (1999), đỉnh ~1.900 (2011), vượt 2.000 lần đầu (2020), ngân hàng trung ương mua kỷ lục từ 2022.',
+        'Các mốc: đỉnh ~850 USD/oz (1980), đáy ~253 (1999), đỉnh ~1.900 (2011), vượt 2.000 lần đầu (2020), đỉnh gần 5.600 (1/2026) rồi giảm mạnh.',
         'Ngày nay vàng là tài sản dự trữ và phòng thủ, không còn là tiền tệ chính thức.',
+      ],
+      sources: [
+        { title: 'Hệ thống Bretton Woods (1944)', url: 'https://www.federalreservehistory.org/essays/bretton-woods-created' },
+        { title: 'Chấm dứt đổi USD lấy vàng (1971)', url: 'https://www.federalreservehistory.org/essays/gold-convertibility-ends' },
       ],
     },
     {
@@ -114,7 +121,7 @@ export default {
 <p>Trên sàn có hai giá: <strong>bid</strong> (hệ thống mua lại của bạn) và <strong>ask</strong> (bạn mua vào); khoảng cách là <strong>spread</strong>. Ví dụ <code>2.649,80 / 2.650,20</code> → spread 0,40 USD. Mua 1 lot (100 oz) rồi đóng ngay mất ~40 USD dù giá không đổi. Spread giãn mạnh khi tin quan trọng công bố hoặc phiên đóng/mở.</p>
 
 <h3>Spot khác gì giá tương lai?</h3>
-<p>Giá hợp đồng tương lai COMEX thường cao hơn spot một phần <strong>contango</strong> (chi phí lãi vay, lưu kho), vài chục cent đến vài USD/oz là bình thường; khan hiếm giao ngay thì có thể đảo (backwardation).</p>
+<p>Giá hợp đồng tương lai COMEX thường cao hơn spot một phần <strong>contango</strong> (chi phí lãi vay, lưu kho): khi lãi suất thấp hoặc hợp đồng sắp đáo hạn, chênh lệch chỉ vài USD/oz; nhưng ở mặt bằng giá và lãi suất 2025–2026, chênh lệch có thể lên tới 20–50 USD/oz. Khan hàng giao ngay thì chênh lệch có thể đảo chiều (backwardation).</p>
 
 <p><em>Lưu ý:</em> các con số chỉ để luyện tính; khi giao dịch thật, hãy lấy giá và tỷ giá cập nhật tại thời điểm đó.</p>
       `,
@@ -134,20 +141,20 @@ export default {
 
 <h3>1. Vàng vật chất tại Việt Nam</h3>
 <ul>
-  <li><strong>Vàng miếng SJC (99,99%):</strong> phổ biến để trữ giá trị, mua bán qua ngân hàng/công ty được cấp phép; giá mua – bán thường chênh khoảng 1–3 triệu đồng/lượng tùy giai đoạn.</li>
-  <li><strong>Nhẫn trơn 24K:</strong> giá thấp hơn miếng SJC vài trăm nghìn đến hơn 1 triệu đồng/lượng, spread nhỏ hơn — tiện tích lũy dần.</li>
+  <li><strong>Vàng miếng SJC (99,99%):</strong> phổ biến để trữ giá trị, mua bán qua ngân hàng/công ty được cấp phép; giá mua – bán thường chênh khoảng 1,5–4,5 triệu đồng/lượng tùy nơi và giai đoạn.</li>
+  <li><strong>Nhẫn trơn 24K:</strong> giá thường bằng hoặc thấp hơn vàng miếng, nhưng chênh mua – bán có nơi lớn hơn cả vàng miếng, nên phải so từng thương hiệu — tiện tích lũy dần.</li>
   <li><strong>Trang sức:</strong> bán bị trừ <strong>thâm hụt</strong> (phí chế tác, thường 5–20%) — không phải kênh đầu tư.</li>
   <li><strong>Cất giữ:</strong> tủ sắt, két ngân hàng; mất trộm là "chi phí ẩn".</li>
 </ul>
 
 <h3>2. Phái sinh: CFD và tương lai COMEX</h3>
 <ul>
-  <li><strong>CFD XAU/USD:</strong> không sở hữu vàng, chỉ đánh chênh lệch giá với sàn môi giới; đòn bẩy cao (thường 1:100+), có phí swap qua đêm. Ví dụ với đòn bẩy 1:100: Buy 0,1 lot (10 oz) ở 2.650 (giá trị hợp đồng 26.500 USD, ký quỹ 265 USD), đóng 2.655 → lãi 50 USD (~18,9% trên ký quỹ) — <em>lỗ cũng nhân đúng vậy</em>. Nhiều sàn công bố 70–80% tài khoản bán lẻ bị lỗ.</li>
+  <li><strong>CFD XAU/USD:</strong> không sở hữu vàng, chỉ đánh chênh lệch giá với sàn môi giới; đòn bẩy cao (thường 1:100+), có phí swap qua đêm. Ví dụ với đòn bẩy 1:100: Buy 0,1 lot (10 oz) ở 2.650 (giá trị hợp đồng 26.500 USD, ký quỹ 265 USD), đóng 2.655 → lãi 50 USD (~18,9% trên ký quỹ) — <em>lỗ cũng nhân đúng vậy</em>. Cơ quan quản lý chứng khoán châu Âu (ESMA) thống kê 74–89% tài khoản CFD bán lẻ bị lỗ.</li>
   <li><strong>Tương lai COMEX (mã GC):</strong> 1 hợp đồng = <strong>100 oz</strong>, thanh khoản cao nhất, giá chuẩn; yêu cầu ký quỹ margin — cho người có kinh nghiệm, không phải "trữ vàng".</li>
 </ul>
 
 <h3>3. ETF vàng</h3>
-<p>ETF (GLD, IAU) nắm vàng trong kho, mỗi cổ phiếu ~1/10 oz (GLD); mua bán như cổ phiếu, phí ~0,18–0,4%/năm, không lo cất giữ; cần kênh chứng khoán quốc tế.</p>
+<p>ETF (GLD, IAU) nắm vàng trong kho, mỗi chứng chỉ GLD ứng với gần 1/10 oz và tỉ lệ này giảm dần theo phí quản lý; mua bán như cổ phiếu, phí các quỹ lớn khoảng 0,1–0,4%/năm, không lo cất giữ; cần kênh chứng khoán quốc tế.</p>
 
 <h3>4. Cổ phiếu mỏ</h3>
 <p>Cổ phiếu mỏ (Newmont, Barrick…) là <em>đòn bẩy tự nhiên</em>: chi phí khai thác gần cố định nên giá vàng tăng thì lợi nhuận tăng nhanh hơn — biến động mạnh hơn vàng; bù lại chịu rủi ro doanh nghiệp. Đây là <strong>cổ phiếu, không phải vàng</strong>.</p>
@@ -166,8 +173,12 @@ export default {
       keyPoints: [
         'Vàng miếng SJC và nhẫn trơn là kênh trữ giá trị vật chất; trang sức bị trừ thâm hụt, không phải kênh đầu tư.',
         'CFD và tương lai COMEX là phái sinh: dùng đòn bẩy, hai chiều, có spread/swap/margin — rủi ro lớn, không phải trữ vàng.',
-        'ETF vàng (GLD ~1/10 oz/cổ phiếu) mua bán như cổ phiếu, phí ~0,18–0,4%/năm, cần kênh chứng khoán quốc tế.',
+        'ETF vàng (GLD ~1/10 oz/chứng chỉ) mua bán như cổ phiếu, phí ~0,1–0,4%/năm, cần kênh chứng khoán quốc tế.',
         'Cổ phiếu mỏ biến động mạnh hơn vàng vì đòn bẩy tự nhiên trên biên lợi nhuận, nhưng kèm rủi ro doanh nghiệp.',
+      ],
+      sources: [
+        { title: 'ESMA – hạn chế CFD cho nhà đầu tư bán lẻ', url: 'https://www.esma.europa.eu/press-news/esma-news/esma-agrees-prohibit-binary-options-and-restrict-cfds-protect-retail-investors' },
+        { title: 'SPDR Gold Shares (GLD)', url: 'https://www.spdrgoldshares.com/' },
       ],
     },
     {
@@ -200,8 +211,11 @@ export default {
 </ul>
 <p>Nghĩa là khi mua miếng, bạn "mất trước" ~8% so với mốc thế giới; khoảng chênh này tự co giãn theo cung cầu nội địa, không cố định.</p>
 
-<h3>Vàng nhẫn: chênh nhỏ hơn</h3>
-<p>Nhẫn trơn thường thấp hơn SJC vài trăm nghìn đến hơn 1 triệu đồng/lượng vì không bị khống chế nguồn cung như miếng. Ai cần <strong>trữ dài hạn</strong> cân nhắc nhẫn; ai cần <strong>chuyển nhượng dễ</strong> chọn miếng SJC dù chênh cao hơn.</p>
+<h3>Ví dụ thật ngày 12/12/2026</h3>
+<p>Giá thế giới quy đổi ra VND khoảng <strong>118,1 triệu đồng/lượng</strong> (tỷ giá 26.250), vàng miếng SJC bán ra <strong>135,3 triệu</strong> — cao hơn <strong>17,2 triệu</strong> (khoảng 14,6%), chưa tính thuế phí. Khoảng chênh thật có thể lớn hơn nhiều so với ví dụ số tròn ở trên.</p>
+
+<h3>Vàng nhẫn: phải so từng nơi</h3>
+<p>Nhẫn trơn không bị khống chế nguồn cung như miếng, nhưng <strong>chênh mua – bán cũng có thể cao tương tự</strong> vàng miếng. Vì vậy, hãy so giá bán, giá mua lại và mức chênh so với thế giới của từng thương hiệu trước khi mua. Ai cần <strong>trữ dài hạn</strong> cân nhắc nhẫn; ai cần <strong>chuyển nhượng dễ</strong> chọn miếng SJC dù chênh cao hơn.</p>
 
 <h3>Có thể "bắt chênh" giữa hai thị trường không?</h3>
 <p>Mua nơi rẻ, bán nơi đắt (arbitrage) nghe hấp dẫn nhưng cá nhân <em>không làm được</em>: không nhập khẩu vàng miếng tự do, chịu thuế phí, bán lại qua giá mua vào thấp hơn. Chênh lệch tồn tại <strong>lâu dài</strong> do quy định — coi nó là <em>chi phí gia nhập</em> thị trường nội địa.</p>
@@ -214,6 +228,10 @@ export default {
         'Ví dụ: XAU/USD 2.650, tỷ giá 25.400 → ~81,15 triệu/lượng; SJC bán 88 triệu → chênh ~8,4%.',
         'Cá nhân không arbitrage được giữa hai thị trường; vàng SJC có rủi ro "tự giảm" khi khoảng chênh co lại.',
       ],
+      sources: [
+        { title: 'Xóa bỏ độc quyền sản xuất vàng miếng – Báo Nhân Dân', url: 'https://nhandan.vn/chinh-thuc-xoa-bo-co-che-nha-nuoc-doc-quyen-san-xuat-vang-mieng-post903778.html' },
+        { title: 'Giá vàng hôm nay 12/12/2026 – Báo Lào Cai', url: 'https://baolaocai.vn/gia-vang-hom-nay-12122026-vang-the-gioi-bat-tang-sjc-co-dao-chieu-post916772.html' },
+      ],
     },
     {
       id: 'ch1-l6',
@@ -223,10 +241,11 @@ export default {
 <p>Hai danh xưng nổi tiếng của vàng: "tài sản trú ẩn" (safe haven) và "miễn dịch lạm phát". Cả hai có thật nhưng <strong>đều có điều kiện</strong>.</p>
 
 <h3>Trú ẩn: vàng lên khi thế giới hoảng</h3>
-<p>Khi khủng hoảng nổ ra (tài chính, chiến tranh, nợ công), tiền chảy sang trái phiếu Mỹ, USD và <strong>vàng</strong>: sau 9/2008, vàng tăng từ ~740 lên ~1.000 USD/oz trong nửa năm; đầu 2020, lập đỉnh trên 2.000 USD/oz. Vài đặc điểm:</p>
+<p>Khi khủng hoảng nổ ra (tài chính, chiến tranh, nợ công), tiền chảy sang trái phiếu Mỹ, USD và <strong>vàng</strong>: sau 9/2008, vàng tăng từ ~740 lên ~1.000 USD/oz trong nửa năm; tháng 8/2020, lần đầu vượt 2.000 USD/oz. Vài đặc điểm:</p>
 <ul>
   <li>Vàng thường lên <em>khi rủi ro rõ ràng, kéo dài</em> — khủng hoảng nợ, xung đột lớn.</li>
-  <li>Với cú sốc thanh khoản ngắn, vàng có thể <em>giảm trước</em> vì người ta bán lấy tiền mặt bù lỗ chỗ khác (giữa 2008, 3/2020) rồi mới phục hồi.</li>
+  <li>Với cú sốc thanh khoản ngắn, vàng có thể <em>giảm trước</em> vì người ta bán lấy tiền mặt bù lỗ chỗ khác (tháng 10/2008, 3/2020) rồi mới phục hồi.</li>
+  <li>Ví dụ 2026: chiến sự Mỹ, Israel – Iran nổ ra cuối tháng 2/2026 — vàng tăng vài ngày rồi giảm khoảng 15% trong ba tuần, vì giá dầu đẩy lạm phát và lãi suất lên. Trú ẩn <em>không có nghĩa là luôn tăng khi có chiến tranh</em>.</li>
 </ul>
 
 <h3>Chống lạm phát: đúng dài hạn, không chắc ngắn hạn</h3>
@@ -242,7 +261,7 @@ export default {
   <li><strong>Không sinh dòng tiền:</strong> không lãi, không cổ tức.</li>
   <li><strong>Biến động thật:</strong> vàng từng giảm ~45% từ đỉnh 2011 tới đáy 2015; "trú ẩn" không có nghĩa là không giảm.</li>
   <li><strong>Chi phí nắm giữ vật chất:</strong> cất giữ, bảo hiểm, chênh giá mua bán.</li>
-  <li><strong>Vai trò đúng chỗ:</strong> vàng hiệu quả nhất là <em>một phần danh mục</em> (thường ≤10%), không phải nơi dồn hết tiền.</li>
+  <li><strong>Vai trò đúng chỗ:</strong> vàng hiệu quả nhất là <em>một phần danh mục</em> (thường được khuyên khoảng 5–15%), không phải nơi dồn hết tiền.</li>
 </ul>
 
 <p>Tư duy lành mạnh: vàng là <strong>bảo hiểm danh mục</strong> và <strong>bộ đệm</strong> trước biến động tiền tệ, không phải cỗ máy làm giàu nhanh — gắn mỗi khoản mua với mục tiêu cụ thể (trữ giá trị dài hạn, phòng rủi ro tỷ giá VND, hay giao dịch ngắn hạn), vì mỗi mục tiêu dùng kênh và kỷ luật khác nhau.</p>
@@ -253,7 +272,11 @@ export default {
         'Vàng trú ẩn hiệu quả với khủng hoảng rõ ràng, kéo dài; với cú sốc thanh khoản, vàng có thể giảm trước khi tăng.',
         'Chống lạm phát đúng ở quy mô hàng chục năm, nhưng 1980–2000 vàng thua lạm phát trong 20 năm — lãi suất thực mới là biến số chính.',
         'Nguyên tắc gần đúng: lãi suất thực tăng → vàng yếu; lãi suất thực giảm → vàng mạnh; USD mạnh cản giá vàng.',
-        'Vàng chỉ nên là một phần danh mục (thường ≤10%), được gắn với mục tiêu cụ thể; không hứa hẹn lợi nhuận.',
+        'Vàng chỉ nên là một phần danh mục (thường được khuyên khoảng 5–15%), được gắn với mục tiêu cụ thể; không hứa hẹn lợi nhuận.',
+      ],
+      sources: [
+        { title: 'Vàng giảm dù có chiến tranh (3/2026)', url: 'https://www.caixinglobal.com/2026-03-19/gold-falls-despite-war-as-oil-surge-us-yields-weigh-102424545.html' },
+        { title: 'Giá vàng biến động khi thị trường bán tháo', url: 'https://www.gold.org/goldhub/research/gold-prices-swing-as-markets-sell-off' },
       ],
     },
   ],

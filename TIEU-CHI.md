@@ -48,5 +48,20 @@ Mỗi dòng dưới đây kiểm được bằng ĐẠT / KHÔNG ĐẠT.
 - G2. Hiển thị đúng ở chiều rộng 375px và 1440px: không tràn ngang, chữ đọc được, điều hướng dùng được.
 - G3. Console trình duyệt không có lỗi khi đi qua mọi trang.
 - G4. Không lộ key/mật khẩu trong mã hay trong phản hồi; đầu vào API được kiểm (tham số ngoài phạm vi trả 422); có giới hạn tốc độ cho API giá.
-- G5. Dữ liệu mô phỏng luôn được ghi nhãn là mô phỏng; không có chỗ nào hứa hẹn lợi nhuận.
+- G5. Không còn giá mô phỏng ở bất kỳ đâu; không có chỗ nào hứa hẹn lợi nhuận. Thiếu dữ liệu thì báo lỗi rõ ràng.
 - G6. Server: trang mở được qua địa chỉ triển khai, `/health` trả `ok`.
+
+## J. Dữ liệu thật (V2)
+- J1. Nến trong Demo, Luyện tín hiệu, Giả lập, Phân tích khớp từng giá trị với `data/market/*.csv`; mỗi biểu đồ ghi khoảng ngày thật.
+- J2. Giờ tin khớp với giá: NFP, CPI của Mỹ nằm ở 8:30 sáng New York trong cả giờ mùa đông lẫn mùa hè.
+- J3. Không nhìn trước tương lai: tin bất ngờ và số thực tế chỉ hiện khi nến chứa nó đã tới; đề luyện không lộ loại, ngày tháng hay đáp án trước khi chốt.
+- J4. Thống kê của mẫu và phép thử huyền thoại tính lại được từ dữ liệu, kết luận đúng với con số kể cả khi bất lợi.
+
+## K. Giải thích lệnh (V2)
+- K1. Mỗi lệnh đóng trong Demo, Giả lập, Luyện tín hiệu có ô giải thích với kết luận, yếu tố, tin trong lúc giữ lệnh, bối cảnh.
+- K2. Kết luận đúng theo THIET-KE-V2.md; số trong lời giải thích khớp với lệnh và nến thật.
+- K3. Không khẳng định nhân quả. Không có tin thì nói là không có. Ý kiến chuyên gia có tên và liên kết tới trang đúng là có người đó.
+
+## L. Kho kiến thức (V2)
+- L1. Sự kiện, câu chuyện huyền thoại đúng sự thật, có nguồn. Không có danh ngôn hay con số không kiểm chứng được.
+- L2. Bài học không mâu thuẫn với số liệu thật trên chính trang này.

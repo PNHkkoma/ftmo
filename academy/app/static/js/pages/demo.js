@@ -1,8 +1,10 @@
-import { api, errorMessage, formatDateTime } from '../api.js';
+import { api, errorMessage, formatVNDateTime, formatVNDateTimeFull } from '../api.js';
 import { load, save } from '../storage.js';
 import { CandleChart } from '../chart.js';
 import { atr, sma } from '../indicators.js';
 import { PaperAccount } from '../sim-engine.js';
+import { createEventFeed, toFeedItems } from '../event-feed.js';
+import { renderExplain } from '../explain-panel.js';
 
 const moneyFmt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const intFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -48,6 +50,8 @@ export const TIMEFRAMES = [
   { v: 'D1', label: 'D1 · 1 ngày' },
 ];
 
+export const TF_SECONDS = { M15: 900, H1: 3600, H4: 14400, D1: 86400 };
+
 export const SPEED_OPTIONS = [
   { v: 1400, label: 'Tốc độ chậm' },
   { v: 800, label: 'Tốc độ thường' },
@@ -57,11 +61,10 @@ export const SPEED_OPTIONS = [
 
 const REASON_LABELS = {
   sl: 'Chạm SL',
-  sl_gap: 'SL (nhảy giá)',
   tp: 'Chạm TP',
   manual: 'Đóng tay',
-  stop_out: 'Stop out',
-  ket_thuc: 'Kết thúc phiên',
+  stopout: 'Stop out',
+  end: 'Kết thúc phiên',
 };
 
 function reasonLabel(r) {
@@ -89,15 +92,16 @@ export function expectedFill(side, closePrice, spread = 0, slippage = 0) {
  * Tạo một "bàn giao dịch" phát lại từng nến, dùng chung cho Demo và Giả lập.
  * config: { bars, spread, slippage, revealFrom, startBalance, timeframe,
  *           events, onFinish, speedMs }
- * Trả về { el, destroy, endSession }.
+ * Trả về { el, destroy, endSession, verdicts }.
  */
 export function createReplaySession(container, config) {
   const bars = Array.isArray(config.bars) ? config.bars : [];
   const spreadArr = Array.isArray(config.spread) ? config.spread : [];
   const slippageArr = Array.isArray(config.slippage) ? config.slippage : [];
-  const events = Array.isArray(config.events) ? config.events : [];
+  const feedItems = toFeedItems(config.events, bars);
   const revealFrom = Math.max(1, Math.min(Number(config.revealFrom) || 1, bars.length));
   const timeframe = config.timeframe || 'H1';
+  const tfSeconds = TF_SECONDS[timeframe] || 3600;
   const speedMs = Number(config.speedMs) || 800;
   const periodText = config.periodText || '';
 
@@ -109,6 +113,7 @@ export function createReplaySession(container, config) {
   let speed = speedMs;
   let showMA = false;
   let nextTimer = 0;
+  let focusMarker = null;
 
   container.innerHTML = `
     <div class="desk">
@@ -135,16 +140,19 @@ export function createReplaySession(container, config) {
           </div>
           <div class="chart-wrap desk-chart"><canvas></canvas></div>
         </section>
-        ${
-          events.length
-            ? `
         <section class="panel desk-events-panel">
-          <h2>Sự kiện thị trường</h2>
-          <p class="muted small">Sự kiện sẽ hiện ra khi phát lại tới đúng nến tương ứng.</p>
-          <ul class="event-feed js-feed"></ul>
-        </section>`
-            : ''
-        }
+          <h2>Dòng sự kiện</h2>
+          <p class="muted small">Lịch kinh tế hiện trước 24 nến kèm kỳ trước; số thực tế chỉ hiện khi nến chứa tin đã
+          đóng. Trang không có mức dự báo đồng thuận của thị trường nên chỉ ghi số thực tế và kỳ trước.
+          Tin bất ngờ chỉ hiện khi phát lại tới nến của nó. Giờ theo giờ Việt Nam (UTC+7).</p>
+          <div class="js-feed"></div>
+        </section>
+        <section class="panel desk-explain-panel js-explain-panel hidden">
+          <h2>Vì sao lệnh này như vậy?</h2>
+          <p class="muted small">Sau mỗi lệnh đóng, máy đọc lại nến thật và kho tin quanh lệnh của bạn rồi giải thích.
+          Tài khoản vẫn là tài khoản ảo.</p>
+          <div class="js-explain-body"></div>
+        </section>
         <section class="panel desk-summary-panel js-summary hidden"></section>
       </div>
       <aside class="desk-side">
@@ -218,6 +226,8 @@ export function createReplaySession(container, config) {
     progress: container.querySelector('.desk-progress'),
     progressFill: container.querySelector('.desk-progressbar-fill'),
     feed: container.querySelector('.js-feed'),
+    explainPanel: container.querySelector('.js-explain-panel'),
+    explainBody: container.querySelector('.js-explain-body'),
     summary: container.querySelector('.js-summary'),
     balance: container.querySelector('.js-balance'),
     equity: container.querySelector('.js-equity'),
@@ -245,20 +255,35 @@ export function createReplaySession(container, config) {
     ma: container.querySelector('.js-ma'),
   };
 
+  const feed = createEventFeed(els.feed);
+  feed.setEvents(feedItems);
+
   let side = 'buy';
-  const shownEvents = new Set();
   const entryMarkers = new Map();
+  const verdicts = new Map();
+  let lastExplainedId = null;
+  let viewingTrade = null;
+  let explainSeq = 0;
 
   function spreadAt(i) {
-    return Number(spreadArr[i]) || 0;
+    const fromConfig = Math.max(0, Number(spreadArr[i]) || 0);
+    if (fromConfig > 0 || !bars[i] || !isFinite(Number(bars[i].s))) return fromConfig;
+    return Math.max(0, Number(bars[i].s));
   }
 
   function slippageAt(i) {
-    return Number(slippageArr[i]) || 0;
+    return Math.max(0, Number(slippageArr[i]) || 0);
   }
 
   function currentBar() {
     return bars[idx] || null;
+  }
+
+  function eventBarIndex(t) {
+    const v = Number(t);
+    if (!bars.length || !isFinite(v)) return -1;
+    const i = Math.round((v - Number(bars[0].t)) / tfSeconds);
+    return i >= 0 && i < bars.length ? i : -1;
   }
 
   function buildLines() {
@@ -273,21 +298,23 @@ export function createReplaySession(container, config) {
 
   function buildMarkers() {
     const markers = [];
+    for (const ev of feedItems) {
+      const i = eventBarIndex(ev.t);
+      if (i >= 0 && i <= idx && bars[i]) {
+        markers.push({
+          index: i,
+          price: bars[i].h,
+          text: shortEventText(ev.title),
+          color: ev.kind === 'calendar' ? '#b8860b' : '#a8402f',
+        });
+      }
+    }
+    if (focusMarker) markers.push(focusMarker);
     for (const p of account.positions) {
       const m = entryMarkers.get(p.id);
       if (m) markers.push(m);
     }
-    for (const ev of events) {
-      if (ev.bar <= idx && bars[ev.bar]) {
-        markers.push({
-          index: ev.bar,
-          price: bars[ev.bar].h,
-          text: shortEventText(ev.text),
-          color: '#b8860b',
-        });
-      }
-    }
-    return markers;
+    return markers.slice(-60);
   }
 
   function renderChart() {
@@ -300,6 +327,13 @@ export function createReplaySession(container, config) {
     }
     chart.setLines(buildLines());
     chart.setMarkers(buildMarkers());
+  }
+
+  function focusKeyBar(barT) {
+    const i = eventBarIndex(barT);
+    if (i < 0 || !bars[i]) return;
+    focusMarker = { index: i, price: bars[i].h, text: 'Nến then chốt', color: '#a8402f' };
+    renderChart();
   }
 
   function renderAccount() {
@@ -356,7 +390,7 @@ export function createReplaySession(container, config) {
       els.closed.innerHTML = `
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num">Lãi/lỗ</th><th>Lý do</th></tr></thead>
+            <thead><tr><th>#</th><th>Phía</th><th class="num">Lot</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num">Lãi/lỗ</th><th>Lý do</th><th></th></tr></thead>
             <tbody>
               ${closed
                 .map(
@@ -369,6 +403,7 @@ export function createReplaySession(container, config) {
                 <td class="num">${fmtPrice(t.closePrice)}</td>
                 <td class="num ${pnlClass(t.pnl)}">${fmtMoney(t.pnl)}</td>
                 <td class="small">${reasonLabel(t.reason)}</td>
+                <td><button type="button" class="btn small js-why" data-id="${t.id}">Vì sao?</button></td>
               </tr>`
                 )
                 .join('')}
@@ -403,21 +438,6 @@ export function createReplaySession(container, config) {
     }
   }
 
-  function revealEvents(force) {
-    if (!els.feed) return;
-    for (const ev of events) {
-      if (shownEvents.has(ev.bar)) continue;
-      if (force || ev.bar <= idx) {
-        shownEvents.add(ev.bar);
-        const li = document.createElement('li');
-        li.className = 'event-item' + (ev.bar === idx && !force ? ' new' : '');
-        li.innerHTML = `<span class="ev-bar">Nến ${ev.bar + 1}</span><span>${escapeHtml(ev.text)}</span>`;
-        els.feed.appendChild(li);
-        els.feed.scrollTop = els.feed.scrollHeight;
-      }
-    }
-  }
-
   function renderAll() {
     renderChart();
     renderAccount();
@@ -442,8 +462,9 @@ export function createReplaySession(container, config) {
     idx += 1;
     const bar = bars[idx];
     account.onBar(bar, { spread: spreadAt(idx), slippage: slippageAt(idx) });
-    revealEvents(false);
+    feed.advance(bar.t, tfSeconds);
     renderAll();
+    handleNewClosures();
     if (idx >= bars.length - 1) {
       pause();
       endSession();
@@ -562,9 +583,85 @@ export function createReplaySession(container, config) {
         reason: 'manual',
       });
       renderAll();
+      handleNewClosures();
     } catch (err) {
       fillOrderError(errorMessage(err));
     }
+  }
+
+  // ---- Ô giải thích lệnh ----
+
+  /* now cho /api/explain: epoch giây của nến hiện tại khi phiên còn chạy —
+     máy chủ sẽ giấu diễn biến giá của tin chưa kết thúc; phiên đã kết thúc thì
+     bỏ trống để hiện đầy đủ. */
+  function explainNow() {
+    if (ended) return null;
+    const bar = currentBar();
+    const t = Number(bar && bar.t);
+    return Number.isFinite(t) ? t : null;
+  }
+
+  async function explainTrade(trade, auto) {
+    if (!trade) return;
+    const seq = ++explainSeq;
+    viewingTrade = trade;
+    els.explainPanel.classList.remove('hidden');
+    const data = await renderExplain(els.explainBody, trade, timeframe, {
+      onShowBar: focusKeyBar,
+      isCancelled: () => seq !== explainSeq,
+      now: explainNow(),
+    });
+    if (seq !== explainSeq || !data) return;
+    if (data && data.verdict && data.verdict.code) {
+      verdicts.set(trade.id, data.verdict.code);
+      updateVerdictCounts();
+    }
+    if (auto && els.explainPanel.scrollIntoView) {
+      els.explainPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  /* Trả về true nếu vừa tự động giải thích một lệnh mới đóng. */
+  function handleNewClosures() {
+    const closed = account.closedTrades;
+    if (!closed.length) return false;
+    const last = closed[closed.length - 1];
+    if (last.id !== lastExplainedId) {
+      lastExplainedId = last.id;
+      explainTrade(last, true);
+      return true;
+    }
+    return false;
+  }
+
+  function verdictCountBlock() {
+    const losses = account.closedTrades.filter((t) => t.pnl < 0);
+    const counts = { avoidable: 0, market: 0, normal: 0 };
+    let known = 0;
+    for (const t of losses) {
+      const code = verdicts.get(t.id);
+      if (code === 'avoidable' || code === 'market' || code === 'normal') {
+        counts[code] += 1;
+        known += 1;
+      }
+    }
+    if (!losses.length) return '<p class="muted small">Không có lệnh thua nào trong phiên này.</p>';
+    const items = [
+      `Có thể tránh: <strong>${counts.avoidable}</strong>`,
+      `Do thị trường: <strong>${counts.market}</strong>`,
+      `Bình thường: <strong>${counts.normal}</strong>`,
+    ];
+    const pending = losses.length - known;
+    const pendingNote =
+      pending > 0
+        ? `<span class="muted small">— còn ${pending} lệnh thua chưa xem giải thích (bấm “Vì sao?” ở dòng lệnh).</span>`
+        : '';
+    return `<p class="small">Trong <strong>${losses.length}</strong> lệnh thua: ${items.join(' · ')} ${pendingNote}</p>`;
+  }
+
+  function updateVerdictCounts() {
+    const block = els.summary.querySelector('.js-verdict-counts');
+    if (block) block.innerHTML = verdictCountBlock();
   }
 
   function suggestLevels() {
@@ -631,13 +728,16 @@ export function createReplaySession(container, config) {
         )}%)</b></div>
         <div class="stat-cell"><span>Số dư cuối</span><b>${moneyFmt.format(st.balance)} USD</b></div>
       </div>
+      <h3 class="desk-subhead">Lệnh thua thuộc loại nào</h3>
+      <div class="js-verdict-counts">${verdictCountBlock()}</div>
       <h3 class="desk-subhead">Lỗi kỷ luật</h3>
       ${
         errItems.length
           ? `<ul class="summary-errors">${errItems.map((t) => `<li>${t}</li>`).join('')}</ul>`
           : '<p class="badge green">Không có lỗi kỷ luật nào trong phiên này.</p>'
       }
-      <p class="disclaimer">Số liệu mô phỏng phục vụ học tập, mang tính giáo dục, không phải khuyến nghị đầu tư.</p>`;
+      <p class="disclaimer">Giá là dữ liệu thật XAU/USD phát lại từng nến; tài khoản và lệnh đều là tài khoản ảo,
+      phục vụ học tập — không phải khuyến nghị đầu tư.</p>`;
     els.summary.classList.remove('hidden');
     if (typeof config.onFinish === 'function') {
       config.onFinish(st, account, els.summary);
@@ -656,7 +756,7 @@ export function createReplaySession(container, config) {
             spread: spreadAt(idx),
             slippage: slippageAt(idx),
             time: bar.t,
-            reason: 'ket_thuc',
+            reason: 'end',
           });
         } catch (err) {
           console.error(err);
@@ -666,6 +766,10 @@ export function createReplaySession(container, config) {
     setPlayingUI();
     els.orderPanel.classList.add('disabled');
     renderAll();
+    const justExplained = handleNewClosures();
+    /* Phiên vừa kết thúc: vẽ lại ô giải thích của lệnh đang xem mà không có
+       `now` để mở phần diễn biến và ý kiến chuyên gia của tin. */
+    if (!justExplained && viewingTrade) explainTrade(viewingTrade, false);
     renderSummary();
     if (els.summary.scrollIntoView) els.summary.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -675,13 +779,18 @@ export function createReplaySession(container, config) {
     account = new PaperAccount({ balance: config.startBalance || 10000 });
     idx = revealFrom - 1;
     ended = false;
-    shownEvents.clear();
     entryMarkers.clear();
-    if (els.feed) els.feed.innerHTML = '';
+    verdicts.clear();
+    lastExplainedId = null;
+    viewingTrade = null;
+    explainSeq += 1;
+    focusMarker = null;
+    els.explainPanel.classList.add('hidden');
+    els.explainBody.innerHTML = '';
     els.summary.classList.add('hidden');
     els.orderPanel.classList.remove('disabled');
     account.mark(bars[idx].c, spreadAt(idx));
-    revealEvents(false);
+    feed.advance(bars[idx].t, tfSeconds);
     setPlayingUI();
     renderAll();
   }
@@ -724,15 +833,22 @@ export function createReplaySession(container, config) {
     const btn = e.target.closest('.js-close');
     if (btn) closePosition(btn.dataset.id);
   });
+  els.closed.addEventListener('click', (e) => {
+    const btn = e.target.closest('.js-why');
+    if (!btn) return;
+    const trade = account.closedTrades.find((t) => String(t.id) === String(btn.dataset.id));
+    if (trade) explainTrade(trade, true);
+  });
 
   account.mark(bars[idx].c, spreadAt(idx));
-  revealEvents(false);
+  feed.advance(bars[idx].t, tfSeconds);
   setPlayingUI();
   renderAll();
 
   return {
     el: container,
     endSession,
+    verdicts,
     destroy() {
       pause();
       chart.destroy();
@@ -741,41 +857,26 @@ export function createReplaySession(container, config) {
   };
 }
 
-const REGIME_OPTIONS = [
-  { v: 'auto', label: 'Tự động (ngẫu nhiên)' },
-  { v: 'trend_up', label: 'Xu hướng tăng' },
-  { v: 'trend_down', label: 'Xu hướng giảm' },
-  { v: 'range', label: 'Đi ngang' },
-  { v: 'volatile', label: 'Biến động mạnh' },
-];
-
 const LENGTH_OPTIONS = [
   { v: 80, label: '80 nến · phiên ngắn' },
   { v: 140, label: '140 nến · phiên vừa' },
   { v: 200, label: '200 nến · phiên dài' },
 ];
 
-const SOURCE_OPTIONS = [
-  { v: 'sim', label: 'Mô phỏng' },
-  { v: 'real', label: 'Giá thật XAU/USD (MT5)' },
-];
+const FIRST_YEAR = 2013;
+const LAST_YEAR = 2026;
+const M15_FIRST_YEAR = 2022;
 
-const SIM_BADGE_TEXT = 'Dữ liệu mô phỏng — mang tính giáo dục, không phải khuyến nghị đầu tư';
-const REAL_BADGE_TEXT = 'Giá thật XAU/USD (MT5) — mang tính giáo dục, không phải khuyến nghị đầu tư';
-
-async function fetchMarketSources() {
-  try {
-    const res = await fetch('/api/market/sources');
-    if (!res.ok) return null;
-    return await res.json();
-  } catch (err) {
-    return null;
-  }
+function yearOptions(timeframe) {
+  const first = timeframe === 'M15' ? M15_FIRST_YEAR : FIRST_YEAR;
+  const years = [];
+  for (let y = LAST_YEAR; y >= first; y--) years.push(y);
+  return years;
 }
 
 function periodLabel(period) {
   if (!period || !period.from || !period.to) return '';
-  return `${formatDateTime(period.from)} → ${formatDateTime(period.to)} (MT5)`;
+  return `${formatVNDateTime(period.from)} → ${formatVNDateTime(period.to)} (giờ Việt Nam)`;
 }
 
 const SETTINGS_KEY = 'demo.cauhinh';
@@ -783,27 +884,30 @@ const SETTINGS_KEY = 'demo.cauhinh';
 export async function render(root) {
   const saved = load(SETTINGS_KEY, {}) || {};
   const tf = TIMEFRAMES.some((o) => o.v === saved.timeframe) ? saved.timeframe : 'H1';
-  const regime = REGIME_OPTIONS.some((o) => o.v === saved.regime) ? saved.regime : 'auto';
   const barsCount = LENGTH_OPTIONS.some((o) => o.v === saved.bars) ? saved.bars : 140;
   const seedVal = Number.isFinite(Number(saved.seed)) ? Number(saved.seed) : Math.floor(Math.random() * 2147483648);
-  const sourceVal = SOURCE_OPTIONS.some((o) => o.v === saved.source) ? saved.source : 'sim';
+  const savedYear = Number(saved.year);
+  const years = yearOptions(tf);
+  const yearVal = years.includes(savedYear) ? String(savedYear) : '';
 
   root.innerHTML = `
     <div class="stack">
       <div>
         <h1 class="page-title">Demo huấn luyện</h1>
-        <p class="muted">Giao dịch giấy trên biểu đồ phát lại từng nến: đặt lệnh với SL/TP,
+        <p class="muted">Giao dịch giấy trên biểu đồ phát lại từng nến giá thật XAU/USD: đặt lệnh với SL/TP,
         và xem tổng kết kỷ luật sau mỗi phiên. 1 lot XAU/USD = 100 oz, đòn bẩy 1:100.</p>
-        <p><span class="badge gold js-data-badge">${SIM_BADGE_TEXT}</span></p>
+        <p><span class="badge green">Giá thật XAU/USD</span>
+        <span class="muted small js-status-line">Đang tải khoảng dữ liệu…</span></p>
       </div>
 
       <section class="panel ds-guide">
         <h2>Bắt đầu thế nào?</h2>
         <ol>
-          <li>Chọn <strong>khung thời gian</strong>, <strong>chế độ thị trường</strong> và độ dài phiên, rồi bấm <strong>Bắt đầu phiên demo</strong>.</li>
+          <li>Chọn <strong>khung thời gian</strong>, <strong>năm dữ liệu</strong> (hoặc ngẫu nhiên) và độ dài phiên, rồi bấm <strong>Bắt đầu phiên demo</strong>.</li>
           <li>Phát lại giá bằng <strong>Tới 1 nến</strong> hoặc <strong>Tự chạy</strong>; đặt lệnh Mua/Bán kèm khối lượng, SL, TP (nút <strong>SL/TP theo ATR</strong> gợi ý sẵn).</li>
-          <li>Theo dõi <strong>Tài khoản ảo</strong> ở cột phải; đóng lệnh tay hoặc để SL/TP tự khớp theo biên nến (gap qua SL thì khớp ở giá mở cửa).</li>
-          <li>Bấm <strong>Kết thúc phiên</strong> để xem tổng kết lãi/lỗ, drawdown và lỗi kỷ luật.</li>
+          <li>Theo dõi <strong>Tài khoản ảo</strong> ở cột phải; dòng sự kiện hiện lịch kinh tế trước 24 nến kèm kỳ trước.</li>
+          <li>Mỗi lệnh đóng sẽ có ô <strong>Vì sao lệnh này như vậy?</strong> dựa trên nến và tin thật; đóng tay hoặc để SL/TP tự khớp (gap qua SL thì khớp ở giá mở nến).</li>
+          <li>Bấm <strong>Kết thúc phiên</strong> để xem tổng kết lãi/lỗ, drawdown, lỗi kỷ luật và phân loại lệnh thua.</li>
         </ol>
       </section>
 
@@ -817,15 +921,10 @@ export async function render(root) {
             </select>
           </div>
           <div class="field">
-            <label for="demo-regime">Chế độ thị trường</label>
-            <select id="demo-regime" class="js-regime">
-              ${REGIME_OPTIONS.map((o) => `<option value="${o.v}"${o.v === regime ? ' selected' : ''}>${o.label}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
-            <label for="demo-source">Dữ liệu</label>
-            <select id="demo-source" class="js-source">
-              ${SOURCE_OPTIONS.map((o) => `<option value="${o.v}"${o.v === sourceVal ? ' selected' : ''}>${o.label}</option>`).join('')}
+            <label for="demo-year">Năm dữ liệu</label>
+            <select id="demo-year" class="js-year">
+              <option value=""${yearVal === '' ? ' selected' : ''}>Ngẫu nhiên</option>
+              ${years.map((y) => `<option value="${y}"${String(y) === yearVal ? ' selected' : ''}>${y}</option>`).join('')}
             </select>
           </div>
           <div class="field">
@@ -835,7 +934,7 @@ export async function render(root) {
             </select>
           </div>
           <div class="field">
-            <label for="demo-seed">Seed (lặp lại cùng diễn biến)</label>
+            <label for="demo-seed">Seed (lặp lại cùng đoạn giá)</label>
             <input id="demo-seed" class="js-seed" type="number" min="0" max="2147483647" step="1" value="${seedVal}">
           </div>
         </div>
@@ -843,7 +942,6 @@ export async function render(root) {
           <button type="button" class="btn js-random">Ngẫu nhiên seed</button>
           <button type="button" class="btn gold js-start">Bắt đầu phiên demo</button>
         </div>
-        <p class="muted small js-source-notice" hidden></p>
         <p class="form-error js-setup-error" hidden></p>
       </section>
 
@@ -854,17 +952,57 @@ export async function render(root) {
   const seedInput = root.querySelector('.js-seed');
   const setupError = root.querySelector('.js-setup-error');
   const startBtn = root.querySelector('.js-start');
-  const regimeSelect = root.querySelector('.js-regime');
+  const tfSelect = root.querySelector('.js-tf');
+  const yearSelect = root.querySelector('.js-year');
+  const statusLine = root.querySelector('.js-status-line');
   let session = null;
+  let statusData = null;
 
-  function syncRegimeField() {
-    const isReal = root.querySelector('.js-source').value === 'real';
-    regimeSelect.disabled = isReal;
-    regimeSelect.classList.toggle('disabled', isReal);
+  function updateStatusLine() {
+    if (!statusLine) return;
+    if (!statusData) {
+      statusLine.textContent = 'Đang tải khoảng dữ liệu…';
+      return;
+    }
+    const range = statusData.ranges && statusData.ranges[tfSelect.value];
+    const meta = statusData.meta || {};
+    const bits = [];
+    if (range && range.from && range.to) {
+      bits.push(`${formatVNDateTime(range.from)} → ${formatVNDateTime(range.to)}`);
+    }
+    if (Number.isFinite(Number(meta.price_to))) {
+      bits.push(`cập nhật tới ${formatVNDateTimeFull(Number(meta.price_to))}`);
+    }
+    statusLine.textContent = bits.length
+      ? `Khung ${tfSelect.value}: ${bits.join(' · ')}`
+      : 'Máy chủ chưa có dữ liệu giá thật cho khung này.';
   }
 
-  updateDataBadge(sourceVal !== 'real');
-  syncRegimeField();
+  api
+    .getStatus()
+    .then((data) => {
+      statusData = data && typeof data === 'object' ? data : {};
+      updateStatusLine();
+    })
+    .catch((err) => {
+      console.error(err);
+      statusData = {};
+      updateStatusLine();
+    });
+
+  function syncYearOptions() {
+    const years2 = yearOptions(tfSelect.value);
+    const current = yearSelect.value;
+    yearSelect.innerHTML =
+      `<option value="">Ngẫu nhiên</option>` +
+      years2.map((y) => `<option value="${y}">${y}</option>`).join('');
+    if (years2.includes(Number(current))) yearSelect.value = current;
+  }
+
+  tfSelect.addEventListener('change', () => {
+    syncYearOptions();
+    updateStatusLine();
+  });
 
   function randomSeed() {
     seedInput.value = Math.floor(Math.random() * 2147483648);
@@ -881,33 +1019,47 @@ export async function render(root) {
     setupError.textContent = '';
   }
 
-  function updateDataBadge(simulated) {
-    const badge = root.querySelector('.js-data-badge');
-    if (!badge) return;
-    badge.className = simulated ? 'badge gold js-data-badge' : 'badge green js-data-badge';
-    badge.textContent = simulated ? SIM_BADGE_TEXT : REAL_BADGE_TEXT;
-  }
-
-  function showSourceNotice(notice) {
-    const el = root.querySelector('.js-source-notice');
-    if (!el) return;
-    if (notice) {
-      el.hidden = false;
-      el.textContent = notice;
-    } else {
-      el.hidden = true;
-      el.textContent = '';
-    }
-  }
-
   function persistSettings() {
     save(SETTINGS_KEY, {
-      timeframe: root.querySelector('.js-tf').value,
-      regime: root.querySelector('.js-regime').value,
-      source: root.querySelector('.js-source').value,
+      timeframe: tfSelect.value,
+      year: yearSelect.value === '' ? null : Number(yearSelect.value),
       bars: Number(root.querySelector('.js-bars').value),
       seed: Number(seedInput.value) || 0,
     });
+  }
+
+  async function fetchEvents(timeframe, bars) {
+    const tfSec = TF_SECONDS[timeframe] || 3600;
+    const lastT = Number(bars[bars.length - 1].t);
+    const firstT = Number(bars[0].t);
+    const maxSpan = 60 * 86400;
+    let from = firstT;
+    let to = lastT + tfSec - 1;
+    if (to - from > maxSpan) from = to - maxSpan;
+    try {
+      const ctx = await api.getContext({ timeframe, from, to });
+      const events = [];
+      for (const cal of Array.isArray(ctx && ctx.calendar) ? ctx.calendar : []) {
+        events.push({ ...cal, kind: 'calendar' });
+      }
+      for (const n of Array.isArray(ctx && ctx.news) ? ctx.news : []) {
+        const t = Number(n.t) || Math.round(new Date(n.from).getTime() / 1000);
+        // reveal (ISO lúc tin ra) và flash (câu trung tính) để event-feed hiện
+        // tin từ nến đầu tiên có giờ mở >= reveal và không lộ diễn biến giá.
+        events.push({
+          t,
+          kind: 'news',
+          reveal: n.reveal,
+          flash: n.flash,
+          title: n.title,
+          url: Array.isArray(n.sources) ? n.sources[0] : null,
+        });
+      }
+      return events;
+    } catch (err) {
+      console.error('Không tải được bối cảnh sự kiện', err);
+      return [];
+    }
   }
 
   async function startSession() {
@@ -919,14 +1071,14 @@ export async function render(root) {
     }
     if (seed > 2147483647) seed = 2147483647;
     seedInput.value = seed;
-    const source = root.querySelector('.js-source').value;
+    const timeframe = tfSelect.value;
+    const yearNum = Number(yearSelect.value);
     const params = {
-      timeframe: root.querySelector('.js-tf').value,
-      regime: root.querySelector('.js-regime').value,
+      timeframe,
       bars: Number(root.querySelector('.js-bars').value),
       seed,
-      source,
-      window: source === 'real' ? 'random' : undefined,
+      window: 'random',
+      year: Number.isFinite(yearNum) && yearSelect.value !== '' ? yearNum : undefined,
     };
     persistSettings();
     startBtn.disabled = true;
@@ -943,26 +1095,20 @@ export async function render(root) {
         workspace.innerHTML = `
           <section class="panel center">
             <h2>Chưa có dữ liệu</h2>
-            <p class="muted">Máy chủ không trả về nến nào cho thiết lập này. Hãy thử seed hoặc khung khác.</p>
+            <p class="muted">Máy chủ không trả về nến nào cho thiết lập này. Hãy thử năm hoặc khung khác.</p>
           </section>`;
         return;
       }
-      updateDataBadge(Boolean(data.simulated));
-      showSourceNotice(data.simulated && source === 'real' ? data.notice || '' : '');
-      const periodText = data.simulated ? '' : periodLabel(data.period);
+      const events = await fetchEvents(timeframe, bars);
       const n = bars.length;
-      const sourceText = data.simulated
-        ? REGIME_OPTIONS.find((o) => o.v === params.regime)?.label || params.regime
-        : 'Giá thật XAU/USD (MT5)';
+      const periodText = periodLabel(data.period);
       workspace.innerHTML = '';
       session = createReplaySession(workspace, {
         bars,
-        spread: new Array(n).fill(0.35),
-        slippage: new Array(n).fill(0.05),
         revealFrom: Math.min(24, n),
         startBalance: 10000,
-        timeframe: params.timeframe,
-        events: [],
+        timeframe,
+        events,
         speedMs: 800,
         periodText,
         onFinish(st, account, summaryEl) {
@@ -970,9 +1116,9 @@ export async function render(root) {
           box.className = 'order-actions';
           box.style.marginTop = '10px';
           box.innerHTML = `
-            <p class="muted small" style="margin:0 12px 0 0">Phiên: ${escapeHtml(params.timeframe)} · ${escapeHtml(
-              sourceText
-            )} · seed ${params.seed} · ${n} nến</p>
+            <p class="muted small" style="margin:0 12px 0 0">Phiên: ${escapeHtml(timeframe)} · Giá thật XAU/USD · ${
+              periodText ? escapeHtml(periodText) : ''
+            } · seed ${params.seed} · ${n} nến</p>
             <button type="button" class="btn js-again">Chạy phiên khác</button>`;
           summaryEl.appendChild(box);
           box.querySelector('.js-again').addEventListener('click', () => {
@@ -997,22 +1143,8 @@ export async function render(root) {
   }
 
   root.querySelector('.js-random').addEventListener('click', randomSeed);
-  root.querySelector('.js-source').addEventListener('change', syncRegimeField);
   startBtn.addEventListener('click', startSession);
-
-  fetchMarketSources().then((sources) => {
-    const available = sources && sources.real_available ? sources.real_available : null;
-    if (available && Object.values(available).some(Boolean)) return;
-    const select = root.querySelector('.js-source');
-    const realOption = select.querySelector('option[value="real"]');
-    if (realOption) realOption.remove();
-    if (select.value === 'real') {
-      select.value = 'sim';
-      persistSettings();
-      syncRegimeField();
-      updateDataBadge(true);
-    }
-  });
+  updateStatusLine();
 
   return function cleanup() {
     if (session) {
@@ -1021,4 +1153,3 @@ export async function render(root) {
     }
   };
 }
-

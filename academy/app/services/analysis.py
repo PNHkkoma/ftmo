@@ -1,4 +1,13 @@
-from app.services import indicators, market_data
+"""Phân tích kỹ thuật + cơ bản trên nến thật, chỉ dùng nến có giờ mở ≤ `at`.
+
+Đa khung M15/H1/H4/D1 đều cắt tại `at`. Thiếu dữ liệu thật thì báo
+DataUnavailable (API trả 503); không còn dữ liệu mô phỏng ở bất kỳ đâu.
+"""
+
+import bisect
+from datetime import datetime, timezone
+
+from app.services import context, indicators, market_data
 
 TREND_KEYS = ("H4", "H1", "M15")
 TREND_VI = {"tang": "tăng", "giam": "giảm", "di_ngang": "đi ngang"}
@@ -6,16 +15,26 @@ BIAS_VI = {"tang": "tăng", "giam": "giảm", "trung_lap": "trung lập"}
 TF_SECONDS = {"M15": 900, "H1": 3600, "H4": 14400, "D1": 86400}
 FIB_RATIOS = ("23.6", "38.2", "50.0", "61.8", "78.6")
 HISTORY_BARS = 400
+# Số nến tối đa trả về trường `bars` để giao diện vẽ đúng thời điểm phân tích.
+CHART_BARS = 300
 MIN_BARS = 40
 MIN_TREND_BARS = 20
 MAX_BARS = 2000
+DAY = 86400
+RECENT_DAYS = 7
+LOOKBACK_BARS = 24
+# Ngưỡng "phẳng" cho macro tự động (hợp đồng THIET-KE-V2.md).
+REAL_YIELD_FLAT = 0.05
+DXY_FLAT = 0.5
+MACRO_LOOKBACK_POINTS = 20
+FED_CHANGE_DAYS = 180
 RISK_REMINDER = (
     "Quản lý rủi ro: giới hạn rủi ro 1–2% tài khoản mỗi lệnh, luôn đặt điểm cắt lỗ "
     "trước khi vào lệnh."
 )
 DISCLAIMER = (
-    "Báo cáo chỉ mang tính giáo dục, không phải khuyến nghị đầu tư. Dữ liệu có thể là mô "
-    "phỏng; hãy kiểm chứng bằng nhiều nguồn trước khi ra quyết định giao dịch."
+    "Báo cáo chỉ mang tính giáo dục, không phải khuyến nghị đầu tư. Số liệu tính từ "
+    "giá thật XAU/USD; hãy kiểm chứng bằng nhiều nguồn trước khi ra quyết định giao dịch."
 )
 
 
@@ -23,6 +42,19 @@ def _round(value, digits=2):
     if value is None:
         return None
     return round(float(value), digits)
+
+
+def _vi(value, digits=2):
+    """Số kiểu Việt Nam trong văn bản: dấu phẩy thập phân, dấu chấm ngăn nhóm nghìn."""
+    text = f"{float(value):,.{digits}f}"
+    return text.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def _vi_signed(value, digits=2):
+    """Số kiểu Việt Nam kèm dấu: dương có dấu cộng, âm có dấu trừ."""
+    if value > 0:
+        return "+" + _vi(value, digits)
+    return _vi(value, digits)
 
 
 def _last(values):
@@ -69,6 +101,7 @@ def multi_timeframe(timeframe, candles, lower=None):
 
 
 def load_lower_timeframes(timeframe, last_t):
+    """Khung nhỏ hơn cho đa khung; chỉ lấy nến có giờ mở ≤ last_t."""
     lower = {}
     for key in TREND_KEYS:
         if TF_SECONDS[key] >= TF_SECONDS[timeframe]:
@@ -165,21 +198,21 @@ def analyze_momentum(candles):
     if rsi_value is None:
         parts.append("chưa đủ dữ liệu RSI để đánh giá động lượng")
     elif rsi_value >= 70:
-        parts.append(f"RSI {rsi_out:.1f} vào vùng quá mua, cẩn thận điều chỉnh ngắn hạn")
+        parts.append(f"RSI {_vi(rsi_out, 1)} vào vùng quá mua, cẩn thận điều chỉnh ngắn hạn")
     elif rsi_value >= 55:
-        parts.append(f"RSI {rsi_out:.1f}: phe mua đang kiểm soát, động lượng nghiêng tăng")
+        parts.append(f"RSI {_vi(rsi_out, 1)}: phe mua đang kiểm soát, động lượng nghiêng tăng")
     elif rsi_value <= 30:
-        parts.append(f"RSI {rsi_out:.1f} vào vùng quá bán, có thể phản ứng kỹ thuật")
+        parts.append(f"RSI {_vi(rsi_out, 1)} vào vùng quá bán, có thể phản ứng kỹ thuật")
     elif rsi_value <= 45:
-        parts.append(f"RSI {rsi_out:.1f}: phe bán đang ép giá, động lượng nghiêng giảm")
+        parts.append(f"RSI {_vi(rsi_out, 1)}: phe bán đang ép giá, động lượng nghiêng giảm")
     else:
-        parts.append(f"RSI {rsi_out:.1f} ở vùng trung tính, hai phe cân bằng")
+        parts.append(f"RSI {_vi(rsi_out, 1)} ở vùng trung tính, hai phe cân bằng")
     if hist_value is None:
         parts.append("chưa đủ dữ liệu MACD")
     elif hist_value > 0:
-        parts.append(f"MACD histogram dương ({hist_out:+.2f}), động lượng nghiêng tăng")
+        parts.append(f"MACD histogram dương ({_vi_signed(hist_out)}), động lượng nghiêng tăng")
     elif hist_value < 0:
-        parts.append(f"MACD histogram âm ({hist_out:+.2f}), động lượng nghiêng giảm")
+        parts.append(f"MACD histogram âm ({_vi_signed(hist_out)}), động lượng nghiêng giảm")
     else:
         parts.append("MACD histogram bằng 0, động lượng hai phía cân bằng")
     return {"rsi": rsi_out, "macd_hist": hist_out, "text": "; ".join(parts) + "."}
@@ -211,7 +244,7 @@ def analyze_volatility(candles):
         level = "rất cao"
         note = "rủi ro trượt giá lớn, ưu tiên vào lệnh rất nhỏ"
     text = (
-        f"ATR(14) khoảng {_round(atr_value)} USD ({pct:.2f}% giá mỗi nến), "
+        f"ATR(14) khoảng {_vi(atr_value)} USD ({_vi(pct)}% giá mỗi nến), "
         f"mức biến động {level}; {note}."
     )
     return {"atr": _round(atr_value), "atr_pct": _round(pct), "text": text}
@@ -372,15 +405,15 @@ def build_scenarios(timeframe, candles, supports, resistances, atr_value):
     else:
         bear_invalidation = bear_trigger + 1.5 * atr_value
     bull_text = (
-        f"Kịch bản tăng xác nhận khi một nến khung {timeframe} đóng trên {bull_trigger:g} USD "
-        f"(vượt kháng cự gần nhất); mục tiêu tiếp theo quanh {bull_target:g} USD. Kịch bản vô "
-        f"hiệu hóa nếu giá đóng dưới {bull_invalidation:g} USD — khi đó dừng luận điểm tăng, "
+        f"Kịch bản tăng xác nhận khi một nến khung {timeframe} đóng trên {_vi(bull_trigger)} USD "
+        f"(vượt kháng cự gần nhất); mục tiêu tiếp theo quanh {_vi(bull_target)} USD. Kịch bản vô "
+        f"hiệu hóa nếu giá đóng dưới {_vi(bull_invalidation)} USD — khi đó dừng luận điểm tăng, "
         "không bắt đáy vội."
     )
     bear_text = (
-        f"Kịch bản giảm xác nhận khi giá thủng {bear_trigger:g} USD (mất hỗ trợ gần nhất) và "
-        f"hướng tới mục tiêu quanh {bear_target:g} USD. Kịch bản vô hiệu hóa nếu giá lấy lại "
-        f"{bear_invalidation:g} USD — khi đó xem lại luận điểm giảm trước khi bán theo."
+        f"Kịch bản giảm xác nhận khi giá thủng {_vi(bear_trigger)} USD (mất hỗ trợ gần nhất) và "
+        f"hướng tới mục tiêu quanh {_vi(bear_target)} USD. Kịch bản vô hiệu hóa nếu giá lấy lại "
+        f"{_vi(bear_invalidation)} USD — khi đó xem lại luận điểm giảm trước khi bán theo."
     )
     return {
         "bull": {
@@ -398,16 +431,210 @@ def build_scenarios(timeframe, candles, supports, resistances, atr_value):
     }
 
 
+# ---------------------------------------------------------------------------
+# Vĩ mô tự động, tin gần đây / sắp tới, nhìn lại sau `at`
+# ---------------------------------------------------------------------------
+
+
+def _parse_day(text: str) -> datetime | None:
+    try:
+        return datetime.strptime(str(text), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _macro_dir_value(points, day: str, threshold: float) -> dict:
+    """Giá trị gần nhất ≤ ngày, thay đổi so với 20 điểm trước, hướng theo ngưỡng phẳng."""
+    empty = {"dir": "flat", "value": None, "change": None, "date": None}
+    if not points:
+        return empty
+    upto = [p for p in points if p[0] <= day]
+    if not upto:
+        return empty
+    value = float(upto[-1][1])
+    if len(upto) > MACRO_LOOKBACK_POINTS:
+        change = value - float(upto[-1 - MACRO_LOOKBACK_POINTS][1])
+    else:
+        change = None
+    direction = "flat"
+    if change is not None:
+        if change > threshold:
+            direction = "up"
+        elif change < -threshold:
+            direction = "down"
+    return {
+        "dir": direction,
+        "value": round(value, 3),
+        "change": round(change, 3) if change is not None else None,
+        # Trường `change` tính so với 20 điểm số liệu trước đó.
+        "change_points": MACRO_LOOKBACK_POINTS,
+        "date": upto[-1][0],
+    }
+
+
+def _fed_stance(points, day: str) -> dict:
+    """Lãi suất Fed: đổi trong 180 ngày gần nhất thì hawkish/dovish, không thì neutral."""
+    empty = {"dir": "neutral", "rate": None, "last_change": None, "date": None}
+    if not points:
+        return empty
+    upto = [p for p in points if p[0] <= day]
+    if not upto:
+        return empty
+    date, rate = str(upto[-1][0]), float(upto[-1][1])
+    change_day = None
+    for point in reversed(upto):
+        if float(point[1]) != rate:
+            break
+        change_day = str(point[0])
+    last_change = None
+    direction = "neutral"
+    if change_day is not None:
+        changed_at = _parse_day(change_day)
+        now = _parse_day(day)
+        recent = changed_at is not None and now is not None
+        if recent and (now - changed_at).days <= FED_CHANGE_DAYS:
+            previous = next((float(p[1]) for p in reversed(upto) if str(p[0]) < change_day), rate)
+            last_change = round(rate - previous, 3)
+            if last_change:
+                direction = "hawkish" if last_change > 0 else "dovish"
+    return {
+        "dir": direction,
+        "rate": round(rate, 3),
+        "last_change": last_change,
+        "date": date,
+    }
+
+
+def build_macro_auto(day: str) -> dict:
+    """Đọc vĩ mô từ macro.json: lợi suất thực, USD, lãi suất Fed."""
+    series = context.macro_series()
+    return {
+        "real_yield": _macro_dir_value(series.get("DFII10"), day, REAL_YIELD_FLAT),
+        "dxy": _macro_dir_value(series.get("DTWEXBGS"), day, DXY_FLAT),
+        "fed": _fed_stance(series.get("DFEDTARU"), day),
+    }
+
+
+def fundamentals_from_macro(macro_auto: dict) -> dict:
+    """Biến macro tự động thành bộ yếu tố cơ bản mặc định khi người dùng không gửi."""
+    return {
+        "real_yield": macro_auto["real_yield"]["dir"],
+        "dxy": macro_auto["dxy"]["dir"],
+        "fed": macro_auto["fed"]["dir"],
+        "geopolitics": "normal",
+        "cb_buying": "normal",
+    }
+
+
+def build_recent(timeframe: str, t_at: int) -> list[dict]:
+    """Tin trong 7 ngày trước `at`: lịch impact 3 (định dạng) + tin đã kiểm nguồn.
+
+    Tin events.json chỉ hiện khi đã ra công chúng (reveal ≤ at) và hiện bằng câu
+    flash — không dùng title vì title có thể kể cả diễn biến giá về sau.
+    """
+    t0 = t_at - RECENT_DAYS * DAY
+    out = []
+    for event in context.calendar_between(t0, t_at):
+        if event.get("impact") == 3:
+            item = context.calendar_item(event, timeframe)
+            item["kind"] = "calendar"
+            out.append(item)
+    for news in context.news_items():
+        reveal = context.iso_to_epoch(str(news.get("reveal") or news.get("to") or ""))
+        if reveal is None or not t0 <= reveal <= t_at:
+            continue
+        out.append(
+            {
+                "kind": "news",
+                "t": reveal,
+                "title": str(news.get("flash") or news.get("title") or ""),
+                "url": (news.get("sources") or [None])[0],
+            }
+        )
+    out.sort(key=lambda item: item["t"])
+    return out
+
+
+def build_upcoming(t_at: int) -> list[dict]:
+    """Lịch impact 3 trong 7 ngày sau `at`: chỉ tên, giờ, kỳ trước.
+
+    Số "dự báo" trong lịch MT5 là ước tính của MetaQuotes, sai rất xa mức đồng
+    thuận thị trường, nên không bao giờ hiện.
+    """
+    out = []
+    for event in context.calendar_between(t_at + 1, t_at + RECENT_DAYS * DAY):
+        if event.get("impact") != 3:
+            continue
+        out.append(
+            {
+                "t": event["t"],
+                "title": context.event_title(event),
+                "previous": context.format_previous(event),
+            }
+        )
+    return out
+
+
+def build_lookback(timeframe: str, rows: list[tuple], cut: int, scenarios: dict) -> dict | None:
+    """Khi `at` cách nến cuối ≥ 24 nến: kịch bản nào kích hoạt trước trong 24 nến sau."""
+    window = rows[cut + 1 : cut + 1 + LOOKBACK_BARS]
+    if len(window) < LOOKBACK_BARS:
+        return None
+    bull = float(scenarios["bull"]["trigger"])
+    bear = float(scenarios["bear"]["trigger"])
+    for offset, row in enumerate(window, start=1):
+        ts, close = int(row[0]), float(row[4])
+        if close > bull:
+            extreme = max(float(r[2]) for r in window[:offset])
+            move = extreme - bull
+            side_vi = "tăng"
+        elif close < bear:
+            extreme = min(float(r[3]) for r in window[:offset])
+            move = extreme - bear
+            side_vi = "giảm"
+        else:
+            continue
+        side = "bull" if close > bull else "bear"
+        return {
+            "side": side,
+            "bar": offset,
+            "t": int(ts),
+            "trigger": _round(bull if side == "bull" else bear),
+            "extreme": _round(extreme),
+            "move": _round(move),
+            "text": (
+                f"Nhìn lại: kịch bản {side_vi} kích hoạt trước, ở nến thứ {offset} sau thời điểm "
+                f"phân tích (đóng {_vi(close)} USD qua mức {_vi(bull if side == 'bull' else bear)} "
+                f"USD); trong 24 nến sau đó giá từng đi tới {_vi(extreme)} USD "
+                f"({_vi_signed(move)} USD so với mức kích hoạt)."
+            ),
+        }
+    return {
+        "side": None,
+        "bar": None,
+        "t": None,
+        "trigger": None,
+        "extreme": None,
+        "move": None,
+        "text": (
+            f"Nhìn lại: trong {LOOKBACK_BARS} nến sau thời điểm phân tích, giá chưa đóng ngoài "
+            "mức kích hoạt của cả hai kịch bản."
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phần tổng hợp
+# ---------------------------------------------------------------------------
+
+
 def _levels_text(levels):
     supports = levels["support"]
     resistances = levels["resistance"]
-    sup = ", ".join(f"{s:g}" for s in supports[:3]) if supports else ""
-    res = ", ".join(f"{r:g}" for r in resistances[:3]) if resistances else ""
+    sup = ", ".join(_vi(s) for s in supports[:3]) if supports else ""
+    res = ", ".join(_vi(r) for r in resistances[:3]) if resistances else ""
     if sup and res:
-        return (
-            f"Hỗ trợ: {sup} USD; kháng cự: {res} USD, "
-            "là các vùng giá đã phản ứng nhiều lần."
-        )
+        return f"Hỗ trợ: {sup} USD; kháng cự: {res} USD, là các vùng giá đã phản ứng nhiều lần."
     if res:
         return f"Chưa có hỗ trợ rõ ràng, kháng cự gần nhất ở {res} USD."
     if sup:
@@ -419,8 +646,9 @@ def _fib_text(fib):
     direction = "tăng" if fib["direction"] == "up" else "giảm"
     lv = fib["levels"]
     return (
-        f"Fibonacci sóng {direction} gần nhất ({fib['low']:g}–{fib['high']:g} USD): "
-        f"vùng 50–61.8% quanh {lv['50.0']:g}–{lv['61.8']:g} USD, nơi giá thường phản ứng."
+        f"Fibonacci sóng {direction} gần nhất ({_vi(fib['low'])}–{_vi(fib['high'])} USD): "
+        f"vùng 50–61.8% quanh {_vi(lv['50.0'])}–{_vi(lv['61.8'])} USD — chỉ là vùng tham "
+        "chiếu, không phải điểm đảo chiều chắc chắn."
     )
 
 
@@ -433,7 +661,7 @@ def _fund_text(score, supportive, pressure):
     elif pressure:
         detail = f"áp lực: {', '.join(pressure)}"
     else:
-        detail = "người dùng chưa chọn yếu tố cơ bản nổi bật nào"
+        detail = "chưa đọc được yếu tố cơ bản nổi bật nào"
     return f"Điểm cơ bản {score}/10, {label} ({detail})."
 
 
@@ -475,11 +703,12 @@ def build_summary(
         _fib_text(fib),
         _fund_text(fund_score, supportive, pressure),
         (
-            f"Kịch bản tăng kích hoạt khi nến đóng trên {scenarios['bull']['trigger']:g} USD "
-            f"(mục tiêu {scenarios['bull']['target']:g}, vô hiệu dưới "
-            f"{scenarios['bull']['invalidation']:g}); kịch bản giảm kích hoạt khi giá thủng "
-            f"{scenarios['bear']['trigger']:g} USD (mục tiêu {scenarios['bear']['target']:g}, "
-            f"vô hiệu trên {scenarios['bear']['invalidation']:g})."
+            f"Kịch bản tăng kích hoạt khi nến đóng trên {_vi(scenarios['bull']['trigger'])} USD "
+            f"(mục tiêu {_vi(scenarios['bull']['target'])}, vô hiệu dưới "
+            f"{_vi(scenarios['bull']['invalidation'])}); kịch bản giảm kích hoạt khi giá thủng "
+            f"{_vi(scenarios['bear']['trigger'])} USD "
+            f"(mục tiêu {_vi(scenarios['bear']['target'])}, vô hiệu trên "
+            f"{_vi(scenarios['bear']['invalidation'])})."
         ),
         f"Tổng hợp kỹ thuật và cơ bản, thiên hướng hiện tại là {BIAS_VI[bias]}.",
         RISK_REMINDER,
@@ -487,32 +716,41 @@ def build_summary(
     return " ".join(parts)
 
 
-def analyze(timeframe, seed, bars=None, fundamentals=None, source="sim"):
-    base_real = False
-    if bars is None:
-        if source == "real":
-            loaded = market_data.load_history_with_source(
-                timeframe, HISTORY_BARS, seed, source="real", window="latest"
-            )
-            if not loaded["simulated"] and len(loaded["bars"]) >= MIN_BARS:
-                bars = loaded["bars"]
-                base_real = True
-        if bars is None:
-            bars, _source_label, _simulated = market_data.load_history(
-                timeframe, HISTORY_BARS, seed
-            )
+def _cut_at(rows: list[tuple], at: int | None) -> int:
+    """Số nến được dùng: toàn bộ, hoặc chỉ nến có giờ mở ≤ at."""
+    if at is None:
+        return len(rows)
+    return max(bisect.bisect_right(rows, at, key=lambda row: row[0]), 0)
+
+
+def analyze(timeframe: str, at: int | None = None, fundamentals: dict | None = None) -> dict:
+    """Phân tích trên nến thật cắt tại `at`; thiếu dữ liệu thì DataUnavailable."""
+    if timeframe not in TF_SECONDS:
+        raise ValueError(f"Khung thời gian không hỗ trợ: {timeframe}")
+    rows = market_data.real_rows(timeframe)
+    if not rows:
+        raise market_data.DataUnavailable(f"Chưa có dữ liệu giá XAU/USD cho khung {timeframe}.")
+    cut = _cut_at(rows, at)
+    if cut < MIN_BARS:
+        raise market_data.DataUnavailable(
+            "Chưa đủ dữ liệu giá thật trước thời điểm phân tích (cần ít nhất "
+            f"{MIN_BARS} nến khung {timeframe})."
+        )
     candles = [
         {
-            "t": int(b["t"]),
-            "o": float(b["o"]),
-            "h": float(b["h"]),
-            "l": float(b["l"]),
-            "c": float(b["c"]),
-            "v": float(b.get("v") or 0.0),
+            "t": int(row[0]),
+            "o": float(row[1]),
+            "h": float(row[2]),
+            "l": float(row[3]),
+            "c": float(row[4]),
+            "v": float(row[5]),
         }
-        for b in bars
+        for row in rows[max(0, cut - HISTORY_BARS) : cut]
     ]
-    lower = load_lower_timeframes(timeframe, candles[-1]["t"]) if base_real else {}
+    as_of_ts = candles[-1]["t"]
+    as_of = market_data.iso_from_ts(as_of_ts)
+    day = datetime.fromtimestamp(as_of_ts, tz=timezone.utc).strftime("%Y-%m-%d")
+    lower = load_lower_timeframes(timeframe, as_of_ts)
     tf_map = multi_timeframe(timeframe, candles, lower)
     trend = {}
     for key in TREND_KEYS:
@@ -522,12 +760,16 @@ def analyze(timeframe, seed, bars=None, fundamentals=None, source="sim"):
     volatility = analyze_volatility(candles)
     levels = find_levels(candles)
     fib = analyze_fibonacci(candles)
+    pivots = {key: _round(value) for key, value in indicators.pivots(candles).items()}
+
+    macro_auto = build_macro_auto(day)
+    if fundamentals is None:
+        fundamentals = fundamentals_from_macro(macro_auto)
     fund_score, supportive, pressure = score_fundamentals(fundamentals)
     bias = combine_bias(trend, fund_score)
     scenarios = build_scenarios(
         timeframe, candles, levels["support"], levels["resistance"], volatility["atr"]
     )
-    pivots = {key: _round(value) for key, value in indicators.pivots(candles).items()}
     summary = build_summary(
         timeframe,
         trend,
@@ -541,8 +783,12 @@ def analyze(timeframe, seed, bars=None, fundamentals=None, source="sim"):
         bias,
         scenarios,
     )
+    lookback = build_lookback(timeframe, rows, cut, scenarios) if at is not None else None
     return {
         "timeframe": timeframe,
+        "as_of": as_of,
+        # Nến cho biểu đồ: tối đa 300 nến, kết thúc tại `at` hoặc nến mới nhất.
+        "bars": candles[-CHART_BARS:],
         "trend": trend,
         "momentum": momentum,
         "volatility": volatility,
@@ -552,7 +798,10 @@ def analyze(timeframe, seed, bars=None, fundamentals=None, source="sim"):
         "fundamental_score": fund_score,
         "bias": bias,
         "scenarios": scenarios,
+        "macro_auto": macro_auto,
+        "recent": build_recent(timeframe, as_of_ts),
+        "upcoming": build_upcoming(as_of_ts),
+        "lookback": lookback,
         "summary_vi": summary,
         "disclaimer": DISCLAIMER,
     }
-

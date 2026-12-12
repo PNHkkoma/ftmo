@@ -1,8 +1,15 @@
-"""Kiểm thử service và route luyện tín hiệu (T8)."""
+"""Kiểm tra API luyện tín hiệu theo hợp đồng THIET-KE-V2.md.
+
+Dữ liệu test là fixture nhỏ ghi vào tmp_path (không phụ thuộc MARKET_DATA_DIR
+thật): một file CSV nến H1 và một drills.json dựng tay trỏ vào nến của CSV.
+"""
+
+import json
+import re
 
 import pytest
 
-from app.services import indicators, signals
+from app.services import market_data, signals
 
 DRILL_KEYS = {
     "id",
@@ -17,51 +24,126 @@ DRILL_KEYS = {
     "zone",
     "explanation",
     "checklist",
+    "time",
+    "stats",
+    "spread",
 }
 ZONE_KEYS = {"from_index", "to_index", "price_low", "price_high"}
-DEFINITION_SEEDS = [3, 17, 42, 99, 1234]
+BASE_T = 1704067200  # 2024-01-01T00:00Z
+N_BARS = 300
+
+POOL_TYPES = (
+    "breakout_retest",
+    "pinbar_support",
+    "macd_cross",
+    "rsi_bull_divergence",
+    "false_breakout",
+    "choppy_no_trade",
+)
 
 
-def _assert_candle_ok(bar):
-    assert bar["h"] >= max(bar["o"], bar["c"]) - 1e-9
-    assert bar["l"] <= min(bar["o"], bar["c"]) + 1e-9
-    assert bar["h"] >= bar["l"]
-    assert 1800.0 <= bar["l"] <= bar["h"] <= 4500.0
-    assert bar["v"] >= 1
-    assert isinstance(bar["t"], int)
+def _bar_values(index: int) -> tuple:
+    """Giá trị nến thứ index: dao động đều quanh 2000, tất định."""
+    step = ((index * 37) % 13 - 6) / 10.0
+    o = 2000.0 + ((index * 53) % 17 - 8) / 10.0
+    c = o + step
+    h = max(o, c) + 0.4
+    low = min(o, c) - 0.4
+    return o, h, low, c
 
 
-def _assert_drill_shape(data):
-    assert set(data.keys()) == DRILL_KEYS
-    assert data["timeframe"] in ("M15", "H1", "H4", "D1")
-    assert data["correct"] in {"buy", "sell", "stand_aside"}
-    assert data["atr"] > 0
-    assert data["explanation"]
-    assert isinstance(data["checklist"], list) and data["checklist"]
-    assert all(isinstance(x, str) and x for x in data["checklist"])
-    assert data["signal_index"] == len(data["bars"]) - 1
-    assert 30 <= len(data["future"]) <= 60
-    for bar in data["bars"]:
-        _assert_candle_ok(bar)
-    for bar in data["future"]:
-        _assert_candle_ok(bar)
-    assert data["future"][0]["t"] > data["bars"][-1]["t"]
-    times = [bar["t"] for bar in data["bars"]] + [bar["t"] for bar in data["future"]]
-    assert times == sorted(times)
-    zone = data["zone"]
-    assert set(zone.keys()) == ZONE_KEYS
-    assert 0 <= zone["from_index"] < zone["to_index"] == data["signal_index"]
-    zone_bars = data["bars"][zone["from_index"] : zone["to_index"] + 1]
-    assert zone["price_low"] == min(bar["l"] for bar in zone_bars)
-    assert zone["price_high"] == max(bar["h"] for bar in zone_bars)
-    assert zone["price_low"] <= zone["price_high"]
+def _write_h1_csv(path, count=N_BARS):
+    lines = ["time,open,high,low,close,volume,spread"]
+    for k in range(count):
+        o, h, low, c = _bar_values(k)
+        lines.append(f"{BASE_T + k * 3600},{o},{h},{low},{c},{100 + k},{0.35}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _t_of(index: int) -> int:
+    return BASE_T + index * 3600
+
+
+def _make_pool(with_stats=True):
+    items = [
+        {
+            "type": "breakout_retest",
+            "timeframe": "H1",
+            "t": _t_of(195),
+            "dir": "buy",
+            "level": 2001.5,
+            "detail": {"atr": 1.2345, "zone_from": 60},
+        },
+        {
+            "type": "pinbar_support",
+            "timeframe": "H1",
+            "t": _t_of(190),
+            "dir": "buy",
+            "level": 1998.2,
+            "detail": {"atr": 1.1, "zone_from": 80},
+        },
+        {
+            "type": "macd_cross",
+            "timeframe": "H1",
+            "t": _t_of(185),
+            "dir": "buy",
+            "detail": {"atr": 0.9, "zone_from": 8},
+        },
+        {
+            "type": "rsi_bull_divergence",
+            "timeframe": "H1",
+            "t": _t_of(180),
+            "dir": "buy",
+            "level": 1995.7,
+            "detail": {"atr": 1.05, "zone_from": 55, "gap": 20, "rsi1": 28.4, "rsi2": 36.1},
+        },
+        {
+            "type": "false_breakout",
+            "timeframe": "H1",
+            "t": _t_of(175),
+            "dir": "sell",
+            "level": 2002.9,
+            "detail": {"atr": 0.98, "zone_from": 40},
+        },
+        {
+            "type": "choppy_no_trade",
+            "timeframe": "H1",
+            "t": _t_of(170),
+            "dir": "stand_aside",
+            "detail": {"atr": 0.5, "zone_from": 39},
+        },
+    ]
+    stats = {
+        "breakout_retest": {"n": 300, "win_pct": 41.2, "avg_r": 0.15, "baseline_win_pct": 33.5},
+        "pinbar_support": {"n": 210, "win_pct": 44.8, "avg_r": 0.03, "baseline_win_pct": 33.1},
+        "macd_cross": {"n": 150, "win_pct": 39.3, "avg_r": -0.02, "baseline_win_pct": 33.9},
+        "rsi_bull_divergence": {"n": 90, "win_pct": 52.2, "avg_r": 0.21, "baseline_win_pct": 34.4},
+        "false_breakout": {"n": 260, "win_pct": 46.9, "avg_r": 0.09, "baseline_win_pct": 33.2},
+        "choppy_no_trade": {"n": 120, "win_pct": None, "avg_r": None, "baseline_win_pct": None},
+    }
+    pool = {"built_at": 1790000000, "items": items}
+    if with_stats:
+        pool["stats"] = stats
+    return pool
+
+
+@pytest.fixture()
+def pool_env(tmp_path, monkeypatch):
+    """CSV nến thật + drills.json dựng tay trong tmp_path."""
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv")
+    pool = _make_pool()
+    (tmp_path / "drills.json").write_text(json.dumps(pool, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    return pool
 
 
 def test_types_endpoint(client):
     response = client.get("/api/signals/types")
     assert response.status_code == 200
     items = response.json()
-    assert len(items) >= 10
+    assert len(items) == 11
     for item in items:
         assert set(item.keys()) == {"id", "name", "description", "bias"}
         assert item["bias"] in {"long", "short", "none"}
@@ -71,281 +153,194 @@ def test_types_endpoint(client):
     assert ids == signals.signal_type_ids()
 
 
-@pytest.mark.parametrize("seed", [3, 42])
-@pytest.mark.parametrize("type_id", signals.signal_type_ids())
-def test_drill_contract(client, type_id, seed):
-    response = client.get(f"/api/signals/drill?type={type_id}&seed={seed}")
+@pytest.mark.parametrize("type_id", POOL_TYPES)
+def test_drill_contract(client, type_id, pool_env):
+    response = client.get(f"/api/signals/drill?type={type_id}&seed=7")
     assert response.status_code == 200
     data = response.json()
+    assert set(data.keys()) == DRILL_KEYS
     assert data["type"] == type_id
-    assert data["id"] == f"{type_id}-{seed}"
-    _assert_drill_shape(data)
+    assert data["timeframe"] == "H1"
+    assert data["correct"] in {"buy", "sell", "stand_aside"}
+    assert re.fullmatch(r"m-\d+", data["id"])
+    # id không lộ tên loại
+    assert type_id not in data["id"]
+    # 100 nến thật kết thúc đúng nến tín hiệu, 60 nến tương lai thật
+    item = next(entry for entry in pool_env["items"] if entry["type"] == type_id)
+    assert len(data["bars"]) == 100
+    assert len(data["future"]) == 60
+    assert data["signal_index"] == 99
+    assert data["bars"][-1]["t"] == item["t"]
+    assert data["time"] == item["t"]
+    assert data["bars"][-1]["t"] + 3600 == data["future"][0]["t"]
+    assert data["future"][-1]["t"] == data["bars"][-1]["t"] + 60 * 3600
+    for bar in data["bars"] + data["future"]:
+        assert set(bar.keys()) == {"t", "o", "h", "l", "c", "v", "s"}
+        assert bar["h"] >= max(bar["o"], bar["c"])
+        assert bar["l"] <= min(bar["o"], bar["c"])
+    # spread theo nến thật, tối thiểu 0.20
+    assert data["spread"] == 0.35
+    # atr, stats, zone
+    assert data["atr"] > 0
+    zone = data["zone"]
+    assert set(zone.keys()) == ZONE_KEYS
+    assert zone["to_index"] == 99
+    assert 0 <= zone["from_index"] < 99
+    zone_bars = data["bars"][zone["from_index"] : zone["to_index"] + 1]
+    assert zone["price_low"] == min(bar["l"] for bar in zone_bars)
+    assert zone["price_high"] == max(bar["h"] for bar in zone_bars)
+    assert data["explanation"] and "{" not in data["explanation"] and "}" not in data["explanation"]
+    assert isinstance(data["checklist"], list) and all(data["checklist"])
+    # stats pass-through từ drills.json
+    expected_stats = pool_env["stats"][type_id]
+    assert data["stats"] == expected_stats
 
 
-def test_drill_random_type(client):
-    first = client.get("/api/signals/drill?type=random&seed=9").json()
-    _assert_drill_shape(first)
-    assert first["type"] in signals.signal_type_ids()
-    second = client.get("/api/signals/drill?type=random&seed=9").json()
-    assert first == second
+def test_drill_deterministic_per_seed(pool_env):
+    first = signals.build_drill("breakout_retest", 7)
+    assert signals.build_drill("breakout_retest", 7) == first
+    # pool test chỉ có một mẫu mỗi loại: mọi seed đều trúng mẫu đó, id giữ nguyên
+    assert all(signals.build_drill("breakout_retest", s)["id"] == first["id"] for s in range(5))
 
 
-@pytest.mark.parametrize("type_id", signals.signal_type_ids())
-def test_deterministic_per_seed(type_id):
-    first = signals.build_drill(type_id, 77)
-    second = signals.build_drill(type_id, 77)
-    assert first == second
-    other = signals.build_drill(type_id, 78)
-    assert other["bars"] != first["bars"]
+def test_drill_random_type(client, pool_env):
+    seen = set()
+    for seed in range(10):
+        response = client.get(f"/api/signals/drill?type=random&seed={seed}")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["type"] in POOL_TYPES
+        assert set(data.keys()) == DRILL_KEYS
+        seen.add(data["type"])
+    assert len(seen) >= 2  # chọn loại đều nhau theo seed
 
 
-def test_drill_unknown_type_422(client):
+def test_drill_id_stable_and_opaque(pool_env):
+    for seed in range(10):
+        drill = signals.build_drill("pinbar_support", seed)
+        assert re.fullmatch(r"m-\d+", drill["id"])
+        assert "pinbar" not in drill["id"]
+        assert "support" not in drill["id"]
+
+
+def test_drill_unknown_type_422(client, pool_env):
     response = client.get("/api/signals/drill?type=khong-ton-tai&seed=1")
     assert response.status_code == 422
 
 
-def test_drill_bad_seed_422(client):
-    response = client.get("/api/signals/drill?type=pinbar_support&seed=-1")
-    assert response.status_code == 422
-    response = client.get("/api/signals/drill?type=pinbar_support&seed=2147483648")
-    assert response.status_code == 422
+def test_drill_bad_seed_422(client, pool_env):
+    assert client.get("/api/signals/drill?type=macd_cross&seed=-1").status_code == 422
+    assert client.get("/api/signals/drill?type=macd_cross&seed=2147483648").status_code == 422
 
 
-def _first_touch(future, entry, atr, direction):
-    tp = entry + direction * 2.5 * atr
-    sl = entry - direction * 1.5 * atr
-    for bar in future:
-        hit_tp = bar["h"] >= tp if direction > 0 else bar["l"] <= tp
-        hit_sl = bar["l"] <= sl if direction > 0 else bar["h"] >= sl
-        if hit_tp and hit_sl:
-            return "sl"
-        if hit_tp:
-            return "tp"
-        if hit_sl:
-            return "sl"
-    return "none"
+def test_drill_503_without_drills_file(tmp_path, monkeypatch, client):
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    response = client.get("/api/signals/drill?type=macd_cross&seed=1")
+    assert response.status_code == 503
+    assert "drills.json" in response.json()["detail"]
 
 
-def test_future_win_rate_reasonable():
-    wins = losses = nones = 0
-    for type_id in signals.signal_type_ids():
-        for seed in range(1, 13):
-            data = signals.build_drill(type_id, seed)
-            if data["correct"] == "stand_aside":
-                continue
-            direction = 1 if data["correct"] == "buy" else -1
-            outcome = _first_touch(
-                data["future"], data["bars"][-1]["c"], data["atr"], direction
-            )
-            if outcome == "tp":
-                wins += 1
-            elif outcome == "sl":
-                losses += 1
-            else:
-                nones += 1
-    assert wins + losses + nones > 30
-    assert wins >= 5
-    assert losses >= 5
-    assert 0.3 <= wins / (wins + losses) <= 0.8
+def test_drill_503_with_corrupt_drills_file(tmp_path, monkeypatch, client):
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv")
+    (tmp_path / "drills.json").write_text("khong phai json", encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    assert client.get("/api/signals/drill?type=macd_cross&seed=1").status_code == 503
 
 
-@pytest.mark.parametrize("type_id", signals.signal_type_ids())
-def test_correct_matches_bias(type_id):
-    data = signals.build_drill(type_id, 11)
-    bias = {item["id"]: item["bias"] for item in signals.list_signal_types()}[type_id]
-    if bias == "long":
-        assert data["correct"] == "buy"
-    elif bias == "short":
-        assert data["correct"] in {"sell", "stand_aside"}
-    else:
-        assert data["correct"] == "stand_aside"
+def test_drill_503_when_type_has_no_samples(tmp_path, monkeypatch, client):
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv")
+    pool = _make_pool()
+    pool["items"] = [item for item in pool["items"] if item["type"] != "ema_pullback_up"]
+    (tmp_path / "drills.json").write_text(json.dumps(pool), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    assert client.get("/api/signals/drill?type=ema_pullback_up&seed=1").status_code == 503
 
 
-@pytest.mark.parametrize("type_id", signals.signal_type_ids())
-def test_explanation_filled(type_id):
-    data = signals.build_drill(type_id, 5)
-    assert "{" not in data["explanation"]
-    assert "}" not in data["explanation"]
+def test_drill_503_when_signal_bar_missing_from_csv(tmp_path, monkeypatch, client):
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", count=120)
+    pool = _make_pool()  # mẫu ở chỉ số 170-195, vượt quá 120 nến của CSV
+    (tmp_path / "drills.json").write_text(json.dumps(pool), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    response = client.get("/api/signals/drill?type=macd_cross&seed=1")
+    assert response.status_code == 503
+    assert "đủ dữ liệu" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_breakout_retest(seed):
-    data = signals.build_drill("breakout_retest", seed)
-    bars = data["bars"]
-    level = max(bar["h"] for bar in bars[:-3])
-    assert bars[-3]["c"] > level
-    assert bars[-2]["l"] <= level
-    assert bars[-1]["c"] > level
-    assert max(bar["h"] for bar in bars[-6:-3]) < level
-    assert data["correct"] == "buy"
+def test_drill_503_when_not_enough_future_bars(tmp_path, monkeypatch, client):
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv", count=210)  # chỉ số 170 + 60 = 230 > 209
+    pool = _make_pool()
+    pool["items"] = [item for item in pool["items"] if item["type"] == "choppy_no_trade"]
+    (tmp_path / "drills.json").write_text(json.dumps(pool), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    response = client.get("/api/signals/drill?type=choppy_no_trade&seed=1")
+    assert response.status_code == 503
+    assert "tương lai" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_pinbar_support(seed):
-    data = signals.build_drill("pinbar_support", seed)
-    bars = data["bars"]
-    zone = data["zone"]
-    zone_bars = bars[zone["from_index"] : zone["to_index"] + 1]
-    support = min(bar["l"] for bar in zone_bars[:-1])
-    sig = zone_bars[-1]
-    body_low = min(sig["o"], sig["c"])
-    range_ = sig["h"] - sig["l"]
-    assert range_ > 0
-    assert body_low - sig["l"] >= (2.0 / 3.0) * range_ - 1e-9
-    assert sig["l"] < support
-    assert sig["c"] > support
-    assert sig["c"] > sig["o"]
-    assert data["correct"] == "buy"
+def test_drill_503_when_item_detail_incomplete(tmp_path, monkeypatch, client):
+    """Kho đề cũ thiếu gap/rsi trong chi tiết phân kỳ: 503, không 500."""
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv")
+    pool = _make_pool()
+    for item in pool["items"]:
+        if item["type"] == "rsi_bull_divergence":
+            item["detail"] = {
+                "atr": item["detail"]["atr"],
+                "zone_from": item["detail"]["zone_from"],
+            }
+    (tmp_path / "drills.json").write_text(json.dumps(pool), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    response = client.get("/api/signals/drill?type=rsi_bull_divergence&seed=1")
+    assert response.status_code == 503
+    assert "build_drills" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_pinbar_resistance(seed):
-    data = signals.build_drill("pinbar_resistance", seed)
-    bars = data["bars"]
-    zone = data["zone"]
-    zone_bars = bars[zone["from_index"] : zone["to_index"] + 1]
-    resistance = max(bar["h"] for bar in zone_bars[:-1])
-    sig = zone_bars[-1]
-    body_high = max(sig["o"], sig["c"])
-    range_ = sig["h"] - sig["l"]
-    assert range_ > 0
-    assert sig["h"] - body_high >= (2.0 / 3.0) * range_ - 1e-9
-    assert sig["h"] > resistance
-    assert sig["c"] < resistance
-    assert sig["c"] < sig["o"]
-    assert data["correct"] == "sell"
+def test_drill_503_without_price_csv(tmp_path, monkeypatch, client):
+    (tmp_path / "drills.json").write_text(json.dumps(_make_pool()), encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    assert client.get("/api/signals/drill?type=macd_cross&seed=1").status_code == 503
 
 
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_rsi_bull_divergence(seed):
-    data = signals.build_drill("rsi_bull_divergence", seed)
-    bars = data["bars"]
-    zone = data["zone"]
-    lo, hi = zone["from_index"], zone["to_index"]
-    mid = (lo + hi) // 2
-    first = bars[lo : mid + 1]
-    second = bars[mid + 1 : hi + 1]
-    i1 = lo + min(range(len(first)), key=lambda idx: first[idx]["l"])
-    i2 = mid + 1 + min(range(len(second)), key=lambda idx: second[idx]["l"])
-    assert bars[i2]["l"] < bars[i1]["l"]
-    rsi_values = indicators.rsi([bar["c"] for bar in bars], 14)
-    assert rsi_values[i2] > rsi_values[i1] + 0.5
-    assert data["correct"] == "buy"
+def test_build_drills_writes_valid_pool(tmp_path, monkeypatch, client):
+    """Chạy thật build_drills trên dữ liệu nhỏ: ghi drills.json hợp lệ và lấy được đề."""
+    from app import build_drills
 
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_rsi_bear_divergence(seed):
-    data = signals.build_drill("rsi_bear_divergence", seed)
-    bars = data["bars"]
-    zone = data["zone"]
-    lo, hi = zone["from_index"], zone["to_index"]
-    mid = (lo + hi) // 2
-    first = bars[lo : mid + 1]
-    second = bars[mid + 1 : hi + 1]
-    i1 = lo + max(range(len(first)), key=lambda idx: first[idx]["h"])
-    i2 = mid + 1 + max(range(len(second)), key=lambda idx: second[idx]["h"])
-    assert bars[i2]["h"] > bars[i1]["h"]
-    rsi_values = indicators.rsi([bar["c"] for bar in bars], 14)
-    assert rsi_values[i2] < rsi_values[i1] - 0.5
-    assert data["correct"] == "sell"
-
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_ema_pullback_up(seed):
-    data = signals.build_drill("ema_pullback_up", seed)
-    bars = data["bars"]
-    ema = indicators.ema([bar["c"] for bar in bars], 20)
-    sig = bars[-1]
-    assert ema[-1] > ema[-5]
-    assert bars[-2]["l"] <= ema[-2] + 1e-9
-    assert sig["c"] > ema[-1]
-    assert sig["c"] > sig["o"]
-    for idx in range(-6, -2):
-        assert bars[idx]["c"] > ema[idx]
-    assert data["correct"] == "buy"
-
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_ema_pullback_down(seed):
-    data = signals.build_drill("ema_pullback_down", seed)
-    bars = data["bars"]
-    ema = indicators.ema([bar["c"] for bar in bars], 20)
-    sig = bars[-1]
-    assert ema[-1] < ema[-5]
-    assert bars[-2]["h"] >= ema[-2] - 1e-9
-    assert sig["c"] < ema[-1]
-    assert sig["c"] < sig["o"]
-    for idx in range(-6, -2):
-        assert bars[idx]["c"] < ema[idx]
-    assert data["correct"] == "sell"
-
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_macd_cross(seed):
-    data = signals.build_drill("macd_cross", seed)
-    bars = data["bars"]
-    macd_line, signal_line, hist = indicators.macd([bar["c"] for bar in bars])
-    sig = data["signal_index"]
-    assert hist[sig] > 0
-    assert macd_line[sig] > signal_line[sig]
-    assert hist[sig - 1] <= 0
-    zone = data["zone"]
-    zone_hist = hist[zone["from_index"] : sig + 1]
-    assert min(value for value in zone_hist if value is not None) < 0
-    assert data["correct"] == "buy"
-
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_bollinger_squeeze_break(seed):
-    data = signals.build_drill("bollinger_squeeze_break", seed)
-    bars = data["bars"]
-    upper, middle, lower = indicators.bollinger([bar["c"] for bar in bars], 20, 2.0)
-    bandwidth = [
-        (u - lw) / m
-        for u, m, lw in zip(upper, middle, lower)
-        if u is not None and m and lw is not None
-    ]
-    assert len(bandwidth) > 50
-    current = bandwidth[-1]
-    prior = bandwidth[-47:-22]
-    assert current < 0.5 * (sum(prior) / len(prior))
-    assert bars[-1]["c"] > upper[-1]
-    assert data["correct"] == "buy"
-
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_false_breakout(seed):
-    data = signals.build_drill("false_breakout", seed)
-    bars = data["bars"]
-    level = max(bar["h"] for bar in bars[:-2])
-    trap = bars[-2]
-    sig = bars[-1]
-    assert trap["h"] > level
-    assert trap["c"] < level
-    assert sig["c"] < level
-    depth = level - trap["c"]
-    if data["correct"] == "sell":
-        assert depth > 0.3 * data["atr"]
-    else:
-        assert data["correct"] == "stand_aside"
-        assert depth <= 0.3 * data["atr"]
-
-
-@pytest.mark.parametrize("seed", DEFINITION_SEEDS)
-def test_definition_choppy_no_trade(seed):
-    data = signals.build_drill("choppy_no_trade", seed)
-    bars = data["bars"]
-    zone = data["zone"]
-    zone_bars = bars[zone["from_index"] : zone["to_index"] + 1]
-    ema = indicators.ema([bar["c"] for bar in bars], 20)
-    signs = [
-        1 if bar["c"] > ema[zone["from_index"] + i] else -1
-        for i, bar in enumerate(zone_bars)
-    ]
-    crossings = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
-    assert crossings >= 3
-    net = abs(zone_bars[-1]["c"] - zone_bars[0]["c"])
-    range_ = max(bar["h"] for bar in zone_bars) - min(bar["l"] for bar in zone_bars)
-    assert range_ > 0
-    assert net <= 0.8 * range_ + 1e-9
+    _write_h1_csv(tmp_path / "XAUUSD_H1.csv")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    signals.clear_cache()
+    summary = build_drills.run()
+    assert summary["scanned"] == ["H1"]
+    pool_path = tmp_path / "drills.json"
+    assert pool_path.is_file()
+    # ghi tạm rồi đổi tên: không để lại file .tmp
+    assert not list(tmp_path.glob("drills.json.tmp"))
+    pool = json.loads(pool_path.read_text(encoding="utf-8"))
+    assert set(pool.keys()) == {"built_at", "items", "stats"}
+    for item in pool["items"]:
+        assert set(item.keys()) <= {"type", "timeframe", "t", "dir", "level", "detail"}
+        assert item["type"] in signals.signal_type_ids()
+        assert item["dir"] in {"buy", "sell", "stand_aside"}
+        assert {"atr", "zone_from"} <= set(item["detail"])
+    # dữ liệu phẳng dao động nhỏ: chỉ mẫu nhiễu xuất hiện, đề lấy được thật
+    types_found = {item["type"] for item in pool["items"]}
+    assert "choppy_no_trade" in types_found
+    response = client.get("/api/signals/drill?type=choppy_no_trade&seed=3")
+    assert response.status_code == 200
+    data = response.json()
     assert data["correct"] == "stand_aside"
+    assert data["stats"]["n"] > 0 and data["stats"]["win_pct"] is None

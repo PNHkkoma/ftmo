@@ -1,4 +1,4 @@
-import { api, errorMessage } from '../api.js';
+import { api, errorMessage, formatVNDateTime } from '../api.js';
 import { load, save } from '../storage.js';
 import {
   TIMEFRAMES,
@@ -27,13 +27,13 @@ const LEVEL_META = {
     label: 'Khó',
     badge: 'badge gold',
     mark: 'K',
-    intro: 'Biến động mạnh, spread/trượt giá xấu, đòi hỏi kỷ luật và quản trị rủi ro chặt.',
+    intro: 'Biến động mạnh, tin lớn và cú sốc — đòi hỏi kỷ luật và quản trị rủi ro chặt.',
   },
   sieu_ky_la: {
     label: 'Siêu kỳ lạ',
     badge: 'badge red',
     mark: 'X',
-    intro: 'Trường hợp hiếm gặp: flash crash, gap cuối tuần, spread giãn x20, trượt giá cực lớn.',
+    intro: 'Trường hợp hiếm gặp: flash crash, gap cuối tuần, biến động cực lớn trong ngày.',
   },
 };
 
@@ -50,6 +50,11 @@ function timeframeLabel(tf) {
   return found ? found.v : tf;
 }
 
+function periodText(period) {
+  if (!period || !period.from || !period.to) return '';
+  return `${formatVNDateTime(period.from)} → ${formatVNDateTime(period.to)} (giờ Việt Nam)`;
+}
+
 function scenarioCard(item, result) {
   const meta = LEVEL_META[item.level] || { mark: '?' };
   const resultLine = result
@@ -57,11 +62,13 @@ function scenarioCard(item, result) {
         result.pnl
       )} USD</strong> · ${fmtInt(result.trades)} lệnh · thắng ${fmtPrice(result.winRate)}%</p>`
     : '<p class="scn-result small muted">Chưa thử — bắt đầu ngay.</p>';
+  const periodLine = item.period ? `<p class="scn-result small muted">${escapeHtml(periodText(item.period))}</p>` : '';
   return `
     <a class="card scn-card" href="#/gia-lap/${encodeURIComponent(item.id)}">
       <span class="card-mark" aria-hidden="true">${meta.mark}</span>
       <h3>${escapeHtml(item.title)}</h3>
       <p>${escapeHtml(item.summary)}</p>
+      ${periodLine}
       ${resultLine}
     </a>`;
 }
@@ -93,17 +100,17 @@ function renderList(root) {
             <h1 class="page-title">Giả lập tình huống</h1>
             <p class="muted">Tổng cộng <strong>${items.length}</strong> tình huống chia 4 mức: ${escapeHtml(
               levelText
-            )}. Mỗi tình huống có bối cảnh riêng, dữ liệu sinh tất định theo seed
-            và phần rút kinh nghiệm sau khi kết thúc.</p>
-            <p><span class="badge gold">Dữ liệu mô phỏng — mang tính giáo dục, không phải khuyến nghị đầu tư</span></p>
+            )}. Mỗi tình huống là một đoạn <strong>giá thật XAU/USD</strong> đã chọn lọc,
+            kèm bối cảnh tin tức của chính khoảng thời gian đó và phần rút kinh nghiệm sau khi kết thúc.</p>
+            <p><span class="badge green">Giá thật XAU/USD</span></p>
           </div>
           <section class="panel ds-guide">
             <h2>Bắt đầu thế nào?</h2>
             <ol>
-              <li>Chọn một tình huống theo mức độ, từ <strong>Dễ</strong> tới <strong>Siêu kỳ lạ</strong> (flash crash, gap cuối tuần, spread giãn x20…).</li>
+              <li>Chọn một tình huống theo mức độ, từ <strong>Dễ</strong> tới <strong>Siêu kỳ lạ</strong> (flash crash, gap cuối tuần, biến động cực lớn…).</li>
               <li>Đọc <strong>Bối cảnh</strong> và <strong>Mục tiêu luyện tập</strong> của tình huống trước khi giao dịch.</li>
               <li>Giao dịch trên bàn phát lại như Demo: <strong>Tới 1 nến</strong> / <strong>Tự chạy</strong>, đặt lệnh Mua/Bán kèm SL, TP.</li>
-              <li>Kết thúc phiên để xem tổng kết và phần <strong>Rút kinh nghiệm</strong>; dữ liệu sinh theo seed nên chạy lại ra cùng diễn biến.</li>
+              <li>Kết thúc phiên để xem tổng kết, ô giải thích từng lệnh và phần <strong>Rút kinh nghiệm</strong>.</li>
             </ol>
           </section>
           ${groups
@@ -167,15 +174,25 @@ function renderDetail(root, scenarioId) {
     }
     const workspace = root.querySelector('.js-workspace');
     workspace.innerHTML = '';
+    const period =
+      data.period && data.period.from && data.period.to
+        ? data.period
+        : Array.isArray(data.bars) && data.bars.length
+          ? {
+              from: new Date(data.bars[0].t * 1000).toISOString(),
+              to: new Date(data.bars[data.bars.length - 1].t * 1000).toISOString(),
+            }
+          : null;
     session = createReplaySession(workspace, {
       bars: data.bars,
-      spread: data.spread,
-      slippage: data.slippage,
+      spread: Array.isArray(data.spread) ? data.spread : [],
+      slippage: Array.isArray(data.slippage) ? data.slippage : [],
       revealFrom: data.reveal_from,
       startBalance: data.start_balance,
       timeframe: data.timeframe,
       events: data.events,
       speedMs: 800,
+      periodText: periodText(period),
       onFinish(st, account, summaryEl) {
         const results = loadResults();
         results[data.id] = {
@@ -210,6 +227,16 @@ function renderDetail(root, scenarioId) {
     .then((data) => {
       const meta = LEVEL_META[data.level] || { label: data.level, badge: 'badge' };
       const n = Array.isArray(data.bars) ? data.bars.length : 0;
+      const period =
+        data.period && data.period.from && data.period.to
+          ? data.period
+          : n
+            ? {
+                from: new Date(data.bars[0].t * 1000).toISOString(),
+                to: new Date(data.bars[n - 1].t * 1000).toISOString(),
+              }
+            : null;
+      const periodChip = periodText(period);
       root.innerHTML = `
         <div class="stack">
           <div>
@@ -218,10 +245,12 @@ function renderDetail(root, scenarioId) {
                 meta.label
               )}</span></h1>
             <div class="scn-chips">
+              <span class="badge green">Giá thật XAU/USD</span>
               <span class="badge">Khung ${escapeHtml(timeframeLabel(data.timeframe))}</span>
               <span class="badge">${n} nến · lộ từ nến ${fmtInt(data.reveal_from)}</span>
-              <span class="badge">Số dư ${fmtInt(data.start_balance)} USD</span>
+              <span class="badge">Số dư ${fmtInt(data.start_balance)} USD (tài khoản ảo)</span>
               <span class="badge">${(data.events || []).length} sự kiện</span>
+              ${periodChip ? `<span class="badge gold">${escapeHtml(periodChip)}</span>` : ''}
             </div>
           </div>
           <section class="panel">
@@ -236,13 +265,13 @@ function renderDetail(root, scenarioId) {
             <h2>Bắt đầu thế nào?</h2>
             <ol>
               <li>Đọc lại <strong>Bối cảnh</strong> và <strong>Mục tiêu luyện tập</strong> ở trên.</li>
-              <li>Dùng <strong>Tới 1 nến</strong> / <strong>Tự chạy</strong> để phát lại diễn biến; sự kiện thị trường sẽ hiện đúng nến tương ứng.</li>
+              <li>Dùng <strong>Tới 1 nến</strong> / <strong>Tự chạy</strong> để phát lại diễn biến; lịch kinh tế hiện trước 24 nến, tin bất ngờ chỉ hiện khi tới nến của nó.</li>
               <li>Đặt lệnh Mua/Bán với khối lượng, SL, TP ở panel <strong>Đặt lệnh</strong>; theo dõi Tài khoản ảo bên cạnh.</li>
-              <li>Kết thúc phiên để xem tổng kết và phần <strong>Rút kinh nghiệm</strong>.</li>
+              <li>Kết thúc phiên để xem tổng kết, ô <strong>Vì sao lệnh này như vậy?</strong> và phần <strong>Rút kinh nghiệm</strong>.</li>
             </ol>
           </section>
-          <p class="muted small">Dữ liệu mô phỏng tất định theo seed của tình huống — phát lại bao nhiêu lần
-          cũng ra cùng diễn biến. Spread và trượt giá theo hồ sơ riêng của từng nến.</p>
+          <p class="muted small">Giá thật XAU/USD của khoảng thời gian trên, phát lại từng nến kèm spread từng nến.
+          Tài khoản là tài khoản ảo — dữ liệu mang tính giáo dục, không phải khuyến nghị đầu tư.</p>
           <div class="js-workspace"></div>
         </div>`;
       mountSession(data);

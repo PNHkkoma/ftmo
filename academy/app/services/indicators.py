@@ -125,9 +125,7 @@ def atr(candles: Sequence[dict], period: int = 14) -> list[float | None]:
         if prev_close is None:
             true_ranges.append(high - low)
         else:
-            true_ranges.append(
-                max(high - low, abs(high - prev_close), abs(low - prev_close))
-            )
+            true_ranges.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
         prev_close = close
     current = sum(true_ranges[:period]) / period
     out[period - 1] = current

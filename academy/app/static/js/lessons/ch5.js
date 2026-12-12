@@ -94,7 +94,7 @@ export default {
 <p>Nhưng đừng hiểu ngược: "cứ đặt TP xa 3 lần SL là tốt" là sai. Lệnh R:R 1:3 đòi giá đi đúng hướng gấp 3 lần rủi ro — xác suất tự nhiên thấp hơn. R:R tốt <strong>phải đến từ cấu trúc</strong>: TP tại kháng cự/khu vực cung–cầu thật (chương 3), SL sau hỗ trợ thật. Con số 1:2 hay 1:3 là <em>kết quả</em> của hai điểm đó, không phải thứ để "gán" vào lệnh.</p>
 
 <h3>Bẫy ngược lại: R:R 1:3 nhưng SL quá sát</h3>
-<p>Vàng biến động mạnh: ATR khung H1 thường vài USD/oz, H4 có thể 10–20 USD/oz. SL chỉ 2–3 USD/oz nằm trong <em>tiếng ồn</em> — giá quét SL trước rồi mới đi đúng hướng, tỷ lệ thắng sụp đổ dù R:R trên giấy đẹp. Nguyên tắc: SL đặt ở nơi <em>ý tưởng bị bác bỏ</em> (hỗ trợ thủng), không phải nơi "chỉ hơi ngược tay".</p>
+<p>Vàng biến động mạnh: hãy đọc ATR hiện tại (bài 3.8) thay vì nhớ con số cũ — cuối 2026, ATR(14) khoảng 19 USD/oz trên H1 và khoảng 40 USD/oz trên H4. SL chỉ 2–3 USD/oz nằm trong <em>tiếng ồn</em> — giá quét SL trước rồi mới đi đúng hướng, tỷ lệ thắng sụp đổ dù R:R trên giấy đẹp. Nguyên tắc: SL đặt ở nơi <em>ý tưởng bị bác bỏ</em> (hỗ trợ thủng), không phải nơi "chỉ hơi ngược tay".</p>
 
 <h3>Giữa lệnh: không phá R:R</h3>
 <p>Hai hành vi phá mọi phép tính: <strong>kéo SL xa hơn</strong> khi giá ngược (biến −1R thành −2R, −3R không có cấu trúc chống lưng), và <strong>chốt lời sớm vì sợ</strong> (biến +3R thành +0,5R). Nếu luôn không tin TP của mình, vấn đề nằm ở <em>điểm đặt TP</em> — sửa trong kế hoạch, không sửa tùy hứng giữa lệnh. Với XAU/USD, cách có cơ sở: chốt một phần tại kháng cự gần (1–2R), phần còn lại đặt tại cấu trúc xa (3R+), dịch SL về hòa vốn sau khi giá vượt 1R.</p>
@@ -105,8 +105,11 @@ export default {
         '1R = số tiền mất khi SL chạm; R:R = khoảng cách TP so với khoảng cách SL.',
         'Ngưỡng hòa vốn: R:R 1:1 cần thắng 50%; 1:2 cần 33,3%; 1:3 cần 25%.',
         'R:R tốt đến từ cấu trúc giá thật (TP tại kháng cự, SL sau hỗ trợ), không phải từ việc "gán" con số đẹp.',
-        'SL sát hơn tiếng ồn tự nhiên của XAU/USD (ATR H1 vài USD/oz) khiến lệnh bị quét nhiễu dù hướng đúng.',
+        'SL sát hơn tiếng ồn tự nhiên của XAU/USD (đọc ATR hiện tại — bài 3.8) khiến lệnh bị quét nhiễu dù hướng đúng.',
         'Không kéo SL xa hơn và không chốt sớm thành thói quen — cả hai đều phá bài toán R:R đã tính.',
+      ],
+      sources: [
+        { title: 'Tính từ giá XAU/USD thật của trang, từ 2013', url: '#/phan-tich' },
       ],
     },
     {
@@ -124,7 +127,7 @@ export default {
 <p>Với rủi ro 1%/lệnh, đó là trung bình +0,2% số dư mỗi lệnh <em>trước chi phí</em>. Hình dung: 100 lệnh × 0,2R ≈ +20% số dư — nhưng thực tế <strong>không đều như thế</strong>: chuỗi thua 5–7 lệnh có thể kéo tài khoản lùi sâu trước khi hệ thống gỡ lại. Con số đó là xu hướng của cả mẫu, không phải cam kết từng chặng.</p>
 
 <h3>Bẫy "tỷ lệ thắng cao"</h3>
-<p>Chiến lược kiểu "nhồi ngược tay, chốt nhỏ, không SL" thắng rất cao — và tài khoản vẫn nổ. Ví dụ: thắng 80%, mỗi lần +0,5R, nhưng thua TB −4R (một lần gồng dài nuốt sạch mười lần chốt nhỏ): <code>0,80 × 0,5 − 0,20 × 4 = −0,4R mỗi lệnh</code> — càng giao dịch càng mất, dù 8/10 lệnh "ăn được". Vàng nguy hiểm đặc biệt với kiểu này: khi tin mạnh (Fed, CPI, địa chính trị), giá có thể chạy 30–50 USD/oz không quay đầu; một lệnh gồng không SL 0,5 lot mất 1.500–2.500 USD — gấp nhiều lần các khoản +25 USD đã chốt.</p>
+<p>Chiến lược kiểu "nhồi ngược tay, chốt nhỏ, không SL" thắng rất cao — và tài khoản vẫn nổ. Ví dụ: thắng 80%, mỗi lần +0,5R, nhưng thua TB −4R (một lần gồng dài nuốt sạch mười lần chốt nhỏ): <code>0,80 × 0,5 − 0,20 × 4 = −0,4R mỗi lệnh</code> — càng giao dịch càng mất, dù 8/10 lệnh "ăn được". Vàng nguy hiểm đặc biệt với kiểu này: khi tin mạnh (Fed, CPI, địa chính trị), giá có thể chạy hàng chục tới hơn 100 USD/oz không quay đầu — ngày 10/12/2026, giá giảm khoảng 150 USD ngay sau quyết định của Fed. Một lệnh gồng không SL 0,5 lot (50 oz) mất 1.500 USD chỉ với nhịp 30 USD, và tới khoảng 7.500 USD trong phiên 150 USD đó — gấp nhiều lần các khoản +25 USD đã chốt.</p>
 
 <h3>Chi phí bào mòn kỳ vọng</h3>
 <ul>
@@ -216,7 +219,7 @@ export default {
 </ul>
 
 <h3>Gồng lỗ: từ chối thừa nhận sai</h3>
-<p>Kẻ nguy hiểm nhất vì <em>nghe có vẻ hợp lý</em>: "chỉ cần đỡ tay là về hòa vốn". Cơ chế: giá ngược → kéo SL xa hơn hoặc xóa hẳn → giá đi xa hơn → nhồi thêm lệnh cùng hướng "cho đỡ giá vốn" → thành lệnh khổng lồ không SL. Với XAU/USD, kết thúc bằng gap phiên mở chạy qua điểm SL cũ, hoặc tin mạnh đẩy 30–50 USD/oz — margin call nuốt tài khoản trong một nến. Sự thật khó nghe: <strong>SL bị chạm là chi phí kinh doanh, không phải thất bại</strong>; gồng lỗ là rủi ro không giới hạn ngụy trang thành "kiên nhẫn".</p>
+<p>Kẻ nguy hiểm nhất vì <em>nghe có vẻ hợp lý</em>: "chỉ cần đỡ tay là về hòa vốn". Cơ chế: giá ngược → kéo SL xa hơn hoặc xóa hẳn → giá đi xa hơn → nhồi thêm lệnh cùng hướng "cho đỡ giá vốn" → thành lệnh khổng lồ không SL. Với XAU/USD, kết thúc bằng gap phiên mở chạy qua điểm SL cũ, hoặc tin mạnh đẩy giá hàng chục tới hơn 100 USD/oz (như phiên sau quyết định của Fed ngày 10/12/2026, giá giảm khoảng 150 USD) — margin call nuốt tài khoản trong một nến. Sự thật khó nghe: <strong>SL bị chạm là chi phí kinh doanh, không phải thất bại</strong>; gồng lỗ là rủi ro không giới hạn ngụy trang thành "kiên nhẫn".</p>
 
 <h3>Cái gốc</h3>
 <p>Nghiên cứu hành vi cho thấy <em>đau của mất mát mạnh gấp khoảng hai lần niềm vui của cùng mức được</em>. Vì thế con người tự động chốt sớm và gồng lỗ — <em>bản năng ngược với nguyên tắc tốt</em>: cắt lỗ sớm, để lãi chạy. Không xóa được bản năng; chỉ có thể <strong>thiết kế cho nó không có chỗ hành động</strong>: SL gắn trên hệ thống, khối lượng nhỏ đủ để tâm trí tỉnh, nhật ký bắt buộc để mọi cảm xúc để lại dấu vết.</p>

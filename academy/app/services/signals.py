@@ -1,932 +1,462 @@
-"""Sinh đề luyện tín hiệu giao dịch cho trang "Luyện tín hiệu".
+"""Đề luyện tín hiệu dựng từ kho mẫu thật (drills.json) và nến thật XAU/USD.
 
-Mỗi đề gồm: bối cảnh nến sinh tất định theo seed (dùng market_sim), đoạn tín
-hiệu được dựng đúng định nghĩa kỹ thuật, và phần tương lai sinh ngẫu nhiên
-theo seed với xác suất thắng hợp lý cho tín hiệu tốt. SL gợi ý 1,5 ATR, TP
-gợi ý 2,5 ATR — trang luyện dùng cùng hệ số để kết quả theo R khớp.
+Kho đề do ``python -m app.build_drills`` quét từ lịch sử giá thật (xem
+``app.services.drill_pool``). Ở đây KHÔNG sinh nến ở bất kỳ đâu: đề trỏ tới một
+mẫu có thật, nến hiển thị và đoạn tương lai cắt trực tiếp từ dữ liệu thật.
+Thiếu drills.json hoặc thiếu nến thật → DataUnavailable (API trả 503).
 """
 
+import hashlib
+import json
 import random
+import threading
+from bisect import bisect_left
+from pathlib import Path
 
-from app.services import indicators, market_sim
+from app.config import get_settings
+from app.services.market_data import (
+    MIN_SPREAD,
+    DataUnavailable,
+    real_rows,
+)
 
-SL_ATR = 1.5
-TP_ATR = 2.5
-CTX_BARS = 80
-FUTURE_MIN_BARS = 30
-FUTURE_MAX_BARS = 60
-WIN_PROB_MIN = 0.50
-WIN_PROB_MAX = 0.65
+BARS_IN_DRILL = 100  # số nến bối cảnh, nến tín hiệu là nến cuối
+FUTURE_BARS = 60  # số nến tương lai dùng để chấm điểm
+DRILLS_NAME = "drills.json"
 
-_SIGNAL_TYPES: list[dict] = [
-    {
-        "id": "breakout_retest",
+# Cache nội dung drills.json theo (đường dẫn, mtime): file mới thì nạp lại.
+_drills_cache: dict[tuple[str, float], dict] = {}
+_cache_lock = threading.Lock()
+
+# Thông tin hiển thị cho từng loại mẫu; explanation/checklist khớp định nghĩa
+# trong THIET-KE-V2.md mục "Luyện tín hiệu".
+TYPE_INFO: dict[str, dict] = {
+    "breakout_retest": {
         "name": "Phá vỡ và test lại",
-        "description": (
-            "Giá vượt một vùng kháng cự bằng nến đóng cửa, rồi quay về test "
-            "lại mức cũ và được giữ vững — cơ hội mua theo xu hướng mới."
-        ),
         "bias": "long",
-        "timeframe": "H1",
-        "regime": "range",
+        "description": (
+            "Kháng cự từng chặn giá ít nhất hai lần bị nến đóng cửa vượt qua, "
+            "rồi giá quay về test lại và vẫn giữ trên mức — mẫu mua sau cú phá vỡ thật."
+        ),
         "explanation": (
-            "Kháng cự {level:.2f} USD từng chặn giá. Nến phá vỡ đã đóng cửa "
-            "trên mức này (không chỉ bằng râu nến), sau đó giá quay lại test "
-            "và nến test không đóng cửa trở lại dưới mức. Đây là mẫu mua có "
-            "xác suất tốt: vùng cũ chuyển từ kháng cự thành hỗ trợ."
+            "Kháng cự {level} USD là đỉnh pivot đã được test lại bởi một đỉnh khác "
+            "cách nhau dưới 0,3 ATR. Nến phá vỡ đóng cửa trên mức thêm 0,2 ATR, "
+            "các nến giữa đỉnh và cú phá đều đóng dưới mức cộng 0,1 ATR, và từ lúc "
+            "phá tới nay chưa nến nào đóng dưới mức trừ 0,1 ATR. Nến hiện tại chạm "
+            "vùng trên mức không quá 0,3 ATR, đóng cửa trên mức và là nến xanh — "
+            "đúng cấu trúc test lại thành công."
         ),
         "checklist": [
-            "Vùng giá đã chặn ít nhất một lần trước đó.",
-            "Nến phá vỡ đóng cửa trên mức, thân nến vượt rõ ràng.",
-            "Nến test lại chạm mức nhưng không đóng cửa dưới mức.",
-            "Đặt SL dưới vùng test lại (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Kháng cự là đỉnh pivot (đã có 3 nến xác nhận), từng được test ở gần đúng giá cũ.",
+            "Nến phá vỡ nằm trong 12 nến gần nhất, đóng cửa trên mức thêm 0,2 ATR.",
+            "Từ nến phá vỡ tới nay không nến nào đóng cửa dưới mức trừ 0,1 ATR.",
+            "Nến tín hiệu chạm vùng mức + 0,3 ATR, đóng trên mức và đóng trên giá mở.",
         ],
     },
-    {
-        "id": "pinbar_support",
+    "pinbar_support": {
         "name": "Pin bar tại hỗ trợ",
-        "description": (
-            "Nến có bóng dưới rất dài chọc thủng vùng hỗ trợ rồi đóng cửa "
-            "trở lại phía trên — dấu hiệu người mua đã giành lại quyền kiểm "
-            "soát tại hỗ trợ."
-        ),
         "bias": "long",
-        "timeframe": "M15",
-        "regime": "range",
+        "description": (
+            "Nến bóng dưới rất dài (từ 2 lần thân, chiếm 60% biên) chạm vùng hỗ trợ "
+            "tạo bởi ít nhất hai đáy pivot gần nhau rồi đóng cửa trở lại phía trên."
+        ),
         "explanation": (
-            "Vùng hỗ trợ {level:.2f} USD đã được giữ trước đó. Nến cuối cùng "
-            "chọc sâu xuống dưới mức nhưng bị đẩy ngược, đóng cửa trở lại "
-            "trên hỗ trợ với bóng dưới chiếm tối thiểu 2/3 chiều dài nến. "
-            "Bóng dài cho thấy lực bán đã bị hấp thụ."
+            "Vùng hỗ trợ {level} USD được tạo bởi ít nhất hai đáy pivot cách nhau "
+            "dưới 0,4 ATR. Nến hiện tại có bóng dưới dài tối thiểu 2 lần thân và "
+            "chiếm 60% chiều dài nến, chọc xuống chạm vùng hỗ trợ (cách mức không "
+            "quá 0,2 ATR) nhưng đóng cửa trở lại phía trên. Bóng dài cho thấy phe "
+            "bán đã đẩy giá xuống nhưng không giữ được mức giá đó."
         ),
         "checklist": [
-            "Hỗ trợ từng được test và giữ ít nhất một lần trước đó.",
-            "Bóng dưới của nến chiếm tối thiểu 2/3 chiều dài nến.",
-            "Nến chọc dưới hỗ trợ nhưng đóng cửa trở lại trên mức.",
-            "Đặt SL dưới đáy bóng nến (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Hỗ trợ là vùng có ít nhất hai đáy pivot cách nhau dưới 0,4 ATR.",
+            "Bóng dưới của nến dài tối thiểu 2 lần thân và 60% chiều dài nến.",
+            "Bóng trên không vượt 25% chiều dài nến; biên nến từ 0,8 ATR trở lên.",
+            "Nến chạm vùng hỗ trợ (low trong vòng 0,2 ATR quanh mức) và đóng trên mức.",
         ],
     },
-    {
-        "id": "pinbar_resistance",
+    "pinbar_resistance": {
         "name": "Pin bar tại kháng cự",
-        "description": (
-            "Nến có bóng trên rất dài chọc thủng vùng kháng cự rồi đóng cửa "
-            "trở lại phía dưới — dấu hiệu lực mua đã cạn và người bán lấy lại "
-            "quyền kiểm soát."
-        ),
         "bias": "short",
-        "timeframe": "M15",
-        "regime": "range",
+        "description": (
+            "Nến bóng trên rất dài (từ 2 lần thân, chiếm 60% biên) chạm vùng kháng cự "
+            "tạo bởi ít nhất hai đỉnh pivot gần nhau rồi đóng cửa trở lại phía dưới."
+        ),
         "explanation": (
-            "Vùng kháng cự {level:.2f} USD đã chặn giá trước đó. Nến cuối "
-            "cùng chọc cao vượt mức nhưng bị đẩy ngược, đóng cửa trở lại dưới "
-            "kháng cự với bóng trên chiếm tối thiểu 2/3 chiều dài nến. Bóng "
-            "dài cho thấy lực mua đã bị hấp thụ."
+            "Vùng kháng cự {level} USD được tạo bởi ít nhất hai đỉnh pivot cách nhau "
+            "dưới 0,4 ATR. Nến hiện tại có bóng trên dài tối thiểu 2 lần thân và "
+            "chiếm 60% chiều dài nến, chọc lên chạm vùng kháng cự (cách mức không "
+            "quá 0,2 ATR) nhưng đóng cửa trở lại phía dưới. Bóng dài cho thấy phe "
+            "mua đã đẩy giá lên nhưng không giữ được mức giá đó."
         ),
         "checklist": [
-            "Kháng cự từng được test và giữ ít nhất một lần trước đó.",
-            "Bóng trên của nến chiếm tối thiểu 2/3 chiều dài nến.",
-            "Nến chọc trên kháng cự nhưng đóng cửa trở lại dưới mức.",
-            "Đặt SL trên đỉnh bóng nến (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Kháng cự là vùng có ít nhất hai đỉnh pivot cách nhau dưới 0,4 ATR.",
+            "Bóng trên của nến dài tối thiểu 2 lần thân và 60% chiều dài nến.",
+            "Bóng dưới không vượt 25% chiều dài nến; biên nến từ 0,8 ATR trở lên.",
+            "Nến chạm vùng kháng cự (high trong vòng 0,2 ATR quanh mức) và đóng dưới mức.",
         ],
     },
-    {
-        "id": "rsi_bull_divergence",
+    "rsi_bull_divergence": {
         "name": "Phân kỳ tăng RSI",
-        "description": (
-            "Giá lập đáy mới thấp hơn nhưng RSI không xác nhận (đáy RSI cao "
-            "hơn) — lực bán đang yếu đi, khả năng đảo chiều tăng."
-        ),
         "bias": "long",
-        "timeframe": "H1",
-        "regime": "trend_down",
+        "description": (
+            "Đáy pivot sau thấp hơn đáy trước ít nhất 0,1 ATR nhưng RSI tại đáy sau "
+            "lại cao hơn từ 4 điểm, với RSI cũ dưới 35 — lực bán yếu đi."
+        ),
         "explanation": (
-            "Đáy giá thứ hai thấp hơn đáy thứ nhất, nhưng đáy RSI tương ứng "
-            "lại cao hơn: người bán không còn đủ sức ép giá xuống sâu hơn. "
-            "Phân kỳ tăng thường xuất hiện ở cuối xu hướng giảm và báo hiệu "
-            "cú bật lên. Chờ nến xác nhận bật rồi mua."
+            "Hai đáy pivot gần nhất cách nhau {gap} nến: đáy sau thấp hơn đáy trước "
+            "(giá {level} USD) nhưng RSI đã nhô lên từ {rsi1} lên {rsi2} điểm, trong "
+            "khi RSI tại đáy cũ còn dưới 35. Giá lập đáy mới thấp hơn trong khi chỉ "
+            "báo động lượng không xác nhận — đây là phân kỳ tăng theo sách. Nến "
+            "hiện tại đóng cửa xanh xác nhận cú bật."
         ),
         "checklist": [
-            "Giá lập đáy mới thấp hơn đáy trước đó.",
-            "RSI tại đáy mới cao hơn RSI tại đáy cũ (không xác nhận).",
-            "Phân kỳ xuất hiện sau một đợt giảm kéo dài, RSI vùng dưới 40.",
-            "Đặt SL dưới đáy mới (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Hai đáy pivot gần nhất, đáy sau cách nến tín hiệu đúng 3 nến.",
+            "Hai đáy cách nhau 8–50 nến; đáy sau thấp hơn ít nhất 0,1 ATR.",
+            "RSI tại đáy sau cao hơn đáy trước từ 4 điểm trở lên.",
+            "RSI tại đáy cũ dưới 35 (vùng quá bán) và nến tín hiệu đóng trên giá mở.",
         ],
     },
-    {
-        "id": "rsi_bear_divergence",
+    "rsi_bear_divergence": {
         "name": "Phân kỳ giảm RSI",
-        "description": (
-            "Giá lập đỉnh mới cao hơn nhưng RSI không xác nhận (đỉnh RSI "
-            "thấp hơn) — lực mua đang yếu đi, khả năng đảo chiều giảm."
-        ),
         "bias": "short",
-        "timeframe": "H1",
-        "regime": "trend_up",
+        "description": (
+            "Đỉnh pivot sau cao hơn đỉnh trước ít nhất 0,1 ATR nhưng RSI tại đỉnh sau "
+            "lại thấp hơn từ 4 điểm, với RSI cũ trên 65 — lực mua yếu đi."
+        ),
         "explanation": (
-            "Đỉnh giá thứ hai cao hơn đỉnh thứ nhất, nhưng đỉnh RSI tương "
-            "ứng lại thấp hơn: người mua không còn đủ sức đẩy giá lên cao "
-            "hơn một cách lành mạnh. Phân kỳ giảm thường xuất hiện ở cuối xu "
-            "hướng tăng và báo hiệu đợt điều chỉnh. Chờ nến xác nhận quay "
-            "đầu rồi bán."
+            "Hai đỉnh pivot gần nhất cách nhau {gap} nến: đỉnh sau cao hơn đỉnh trước "
+            "(giá {level} USD) nhưng RSI đã tụt từ {rsi1} xuống {rsi2} điểm, trong "
+            "khi RSI tại đỉnh cũ còn trên 65. Giá lập đỉnh mới cao hơn trong khi chỉ "
+            "báo động lượng không xác nhận — đây là phân kỳ giảm theo sách. Nến "
+            "hiện tại đóng cửa đỏ xác nhận cú quay xuống."
         ),
         "checklist": [
-            "Giá lập đỉnh mới cao hơn đỉnh trước đó.",
-            "RSI tại đỉnh mới thấp hơn RSI tại đỉnh cũ (không xác nhận).",
-            "Phân kỳ xuất hiện sau một đợt tăng kéo dài, RSI vùng trên 60.",
-            "Đặt SL trên đỉnh mới (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Hai đỉnh pivot gần nhất, đỉnh sau cách nến tín hiệu đúng 3 nến.",
+            "Hai đỉnh cách nhau 8–50 nến; đỉnh sau cao hơn ít nhất 0,1 ATR.",
+            "RSI tại đỉnh sau thấp hơn đỉnh trước từ 4 điểm trở lên.",
+            "RSI tại đỉnh cũ trên 65 (vùng quá mua) và nến tín hiệu đóng dưới giá mở.",
         ],
     },
-    {
-        "id": "ema_pullback_up",
+    "ema_pullback_up": {
         "name": "Kéo về EMA trong xu hướng tăng",
-        "description": (
-            "Xu hướng tăng lành mạnh, giá kéo về chạm đường EMA20 rồi bật "
-            "lên — điểm mua theo sóng tiếp theo của xu hướng."
-        ),
         "bias": "long",
-        "timeframe": "H1",
-        "regime": "trend_up",
+        "description": (
+            "EMA20 trên EMA50 suốt 20 nến, EMA50 nghiêng lên rõ (trên 0,5 ATR trong "
+            "20 nến); giá từng dạt xa EMA20 rồi kéo về chạm đường EMA và bật lên."
+        ),
         "explanation": (
-            "Giá đi trên EMA20 trong suốt đợt tăng, rồi điều chỉnh về chạm "
-            "EMA20 tại {level:.2f} USD và nến tín hiệu đóng cửa trở lại phía "
-            "trên đường EMA. EMA vẫn nghiêng lên nên xu hướng chưa vỡ; đây "
-            "là điểm mua với rủi ro thấp vì SL có thể đặt sát dưới EMA."
+            "Xu hướng tăng lành mạnh: EMA20 nằm trên EMA50 suốt 20 nến và EMA50 đã "
+            "đi lên hơn 0,5 ATR so với 20 nến trước. Trong 5 nến gần nhất giá từng "
+            "đóng cửa cao hơn EMA20 ít nhất 0,8 ATR, sau đó kéo về chạm EMA20 tại "
+            "{level} USD (low không thủng sâu về EMA50). Nến hiện tại đóng cửa trở "
+            "lại trên EMA20 và trên giá mở — điểm mua theo sóng xu hướng."
         ),
         "checklist": [
-            "EMA20 nghiêng lên, giá nằm trên EMA trước khi điều chỉnh.",
-            "Giá chỉ điều chỉnh về EMA chứ không xuyên thủng sâu.",
-            "Nến tín hiệu chạm EMA và đóng cửa trở lại trên đường EMA.",
-            "Đặt SL dưới EMA và đáy điều chỉnh, mục tiêu 2-3 ATR.",
+            "EMA20 trên EMA50 suốt 20 nến; EMA50 tăng hơn 0,5 ATR trong 20 nến.",
+            "Trong 5 nến trước có nến đóng cửa cao hơn EMA20 ít nhất 0,8 ATR.",
+            "Nến tín hiệu chạm EMA20 (low trong vòng 0,1 ATR) nhưng không thủng sâu về EMA50.",
+            "Nến đóng cửa trên EMA20 và trên giá mở.",
         ],
     },
-    {
-        "id": "ema_pullback_down",
+    "ema_pullback_down": {
         "name": "Hồi về EMA trong xu hướng giảm",
-        "description": (
-            "Xu hướng giảm lành mạnh, giá hồi lên chạm đường EMA20 rồi bị "
-            "đẩy xuống — điểm bán theo sóng giảm tiếp theo."
-        ),
         "bias": "short",
-        "timeframe": "H1",
-        "regime": "trend_down",
+        "description": (
+            "EMA20 dưới EMA50 suốt 20 nến, EMA50 nghiêng xuống rõ (dưới −0,5 ATR trong "
+            "20 nến); giá từng dạt xa EMA20 rồi hồi lên chạm đường EMA và quay xuống."
+        ),
         "explanation": (
-            "Giá đi dưới EMA20 trong suốt đợt giảm, rồi hồi lên chạm EMA20 "
-            "tại {level:.2f} USD và nến tín hiệu đóng cửa trở lại phía dưới "
-            "đường EMA. EMA vẫn nghiêng xuống nên xu hướng chưa vỡ; đây là "
-            "điểm bán với rủi ro thấp vì SL có thể đặt sát trên EMA."
+            "Xu hướng giảm lành mạnh: EMA20 nằm dưới EMA50 suốt 20 nến và EMA50 đã "
+            "đi xuống hơn 0,5 ATR so với 20 nến trước. Trong 5 nến gần nhất giá từng "
+            "đóng cửa thấp hơn EMA20 ít nhất 0,8 ATR, sau đó hồi lên chạm EMA20 tại "
+            "{level} USD (high không vọt sâu về EMA50). Nến hiện tại đóng cửa trở "
+            "lại dưới EMA20 và dưới giá mở — điểm bán theo sóng xu hướng."
         ),
         "checklist": [
-            "EMA20 nghiêng xuống, giá nằm dưới EMA trước khi hồi.",
-            "Giá chỉ hồi về EMA chứ không xuyên thủng sâu lên trên.",
-            "Nến tín hiệu chạm EMA và đóng cửa trở lại dưới đường EMA.",
-            "Đặt SL trên EMA và đỉnh hồi, mục tiêu 2-3 ATR.",
+            "EMA20 dưới EMA50 suốt 20 nến; EMA50 giảm hơn 0,5 ATR trong 20 nến.",
+            "Trong 5 nến trước có nến đóng cửa thấp hơn EMA20 ít nhất 0,8 ATR.",
+            "Nến tín hiệu chạm EMA20 (high trong vòng 0,1 ATR) nhưng không vọt sâu về EMA50.",
+            "Nến đóng cửa dưới EMA20 và dưới giá mở.",
         ],
     },
-    {
-        "id": "macd_cross",
+    "macd_cross": {
         "name": "Giao cắt MACD tăng",
-        "description": (
-            "Đường MACD cắt lên trên đường tín hiệu sau một đợt giảm — động "
-            "lượng đang chuyển từ phe bán sang bên mua."
-        ),
         "bias": "long",
-        "timeframe": "M15",
-        "regime": "range",
+        "description": (
+            "Histogram MACD âm suốt 8 nến rồi chuyển dương tại nến tín hiệu, trong "
+            "khi đường MACD còn dưới 0 — động lượng đổi chiều từ mức giá thấp."
+        ),
         "explanation": (
-            "Sau đợt giảm, động lượng hồi phục dần và tại nến tín hiệu đường "
-            "MACD đã cắt lên trên đường tín hiệu (histogram chuyển sang dương "
-            "lần đầu tiên). Cú giao cắt MACD thường báo hiệu bắt đầu nhịp tăng "
-            "mới; kết hợp với giá còn thấp thì điểm mua có tỷ lệ thuận lợi."
+            "Histogram MACD đã âm liên tục 8 nến trước đó, tức đợt giảm vừa đi qua. "
+            "Tại nến tín hiệu histogram chuyển sang dương lần đầu (đường MACD cắt "
+            "lên trên đường tín hiệu), trong khi đường MACD còn dưới 0 nên giá chưa "
+            "đi xa khỏi vùng đáy. Nến tín hiệu đóng cửa xanh — cấu trúc giao cắt "
+            "MACD tăng đúng theo sách."
         ),
         "checklist": [
-            "Histogram MACD âm kéo dài trước đó (đợt giảm đã đi xa).",
-            "MACD cắt lên trên đường tín hiệu, histogram chuyển dương.",
-            "Crossover xuất hiện khi giá chưa tăng quá xa (không đu đỉnh).",
-            "Đặt SL dưới đáy gần nhất (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Histogram MACD âm liên tục 8 nến trước nến tín hiệu.",
+            "Histogram tại nến tín hiệu chuyển sang dương.",
+            "Đường MACD còn dưới 0 (chưa đu theo đợt tăng).",
+            "Nến tín hiệu đóng cửa trên giá mở.",
         ],
     },
-    {
-        "id": "bollinger_squeeze_break",
+    "bollinger_squeeze_break": {
         "name": "Bóp nén Bollinger rồi bung lên",
-        "description": (
-            "Dải Bollinger siết cực hẹp (biến động cạn kiệt) rồi giá bung "
-            "lên vượt dải trên với thân nến lớn — đợt tăng mạnh thường theo "
-            "sau cú nén như vậy."
-        ),
         "bias": "long",
-        "timeframe": "M15",
-        "regime": "volatile",
+        "description": (
+            "Độ rộng dải Bollinger nằm trong nhóm hẹp nhất (15%) của 120 nến, rồi "
+            "nến tín hiệu đóng cửa trên dải trên với thân chiếm 60% biên."
+        ),
         "explanation": (
-            "Trước đó biến động co hẹp dần, dải Bollinger siết lại cho thấy "
-            "thị trường tích lũy năng lượng. Nến cuối cùng đóng cửa trên dải "
-            "trên ({level:.2f} USD) với thân nến lớn vượt rõ dải — tín hiệu "
-            "bung nổ theo hướng lên. Biến động thấp trước đó cũng giúp SL "
-            "đặt sát hơn."
+            "Trước đó biến động co hẹp dần: độ rộng dải Bollinger tại nến trước nằm "
+            "trong nhóm 15% hẹp nhất của 120 nến — thị trường đang tích lũy. Nến "
+            "hiện tại đóng cửa trên dải trên ({level} USD) với thân chiếm tối thiểu "
+            "60% biên nến, tức giá bung ra bằng thân thật chứ không chỉ râu nến. "
+            "Biến động thấp trước đó cũng giúp đặt SL sát hơn."
         ),
         "checklist": [
-            "Dải Bollinger siết hẹp rõ rệt so với giai đoạn trước.",
-            "Nến bung có thân lớn, đóng cửa ngoài dải (không chỉ râu).",
-            "Khối lượng thường tăng lên ở nến bung.",
-            "Đặt SL dưới giữa dải hoặc đáy nến bung, mục tiêu 2-3 ATR.",
+            "Độ rộng dải Bollinger tại nến trước thuộc nhóm 15% hẹp nhất của 120 nến.",
+            "Nến tín hiệu đóng cửa trên dải trên.",
+            "Thân nến chiếm tối thiểu 60% chiều dài nến.",
+            "Đặt SL dưới giữa dải hoặc đáy nến bung; mục tiêu 2–3 ATR.",
         ],
     },
-    {
-        "id": "false_breakout",
+    "false_breakout": {
         "name": "Phá vỡ giả (bẫy phá vỡ)",
-        "description": (
-            "Giá chọc qua kháng cự nhưng không giữ được, nến đóng cửa quay "
-            "trở lại dưới mức — bẫy dành cho người mua đu theo cú phá vỡ."
-        ),
         "bias": "short",
-        "timeframe": "M15",
-        "regime": "range",
+        "description": (
+            "Nến chọc qua mức đỉnh/đáy pivot cũ trong 3 nến gần nhất nhưng không "
+            "giữ được, nến tín hiệu đóng cửa quay trở lại phía trong — bẫy phá vỡ."
+        ),
         "explanation": (
-            "Kháng cự {level:.2f} USD bị chọc thủng nhưng nến không đóng cửa "
-            "trên mức — {verdict} Khi cú phá vỡ thất bại, đám đông mua đu theo "
-            "cú phá vỡ bị mắc kẹt và buộc cắt lỗ, tạo lực đẩy giá xuống. Đứng "
-            "ngoài hoặc bán ngược hướng đều là lựa chọn đúng."
+            "Mức {level} USD là đỉnh/đáy pivot đã được test ít nhất hai lần. Một "
+            "nến trong 3 nến gần nhất chọc qua mức (đóng ngoài vùng cũ hơn 0,1 ATR) "
+            "nhưng nến tín hiệu đóng cửa quay trở lại trong vùng, lệch quá 0,1 ATR "
+            "về phía ngược và đóng ngược hướng nến chọc. Đây là bẫy phá vỡ: người "
+            "đu theo cú chọc giá dễ bị kẹt, cẩn thận đọc theo sách là đứng ngoài "
+            "hoặc giao dịch ngược hướng cú chọc."
         ),
         "checklist": [
-            "Nến chọc qua mức nhưng đóng cửa trở lại trong vùng cũ.",
-            "Thân nến đóng cửa càng sâu dưới mức, bẫy càng rõ.",
-            "Không mua chỉ vì giá chạm mức mới — chờ nến đóng cửa.",
-            "Nếu bán: SL trên đỉnh bóng bẫy (khoảng 1,5 ATR), mục tiêu 2-3 ATR.",
+            "Mức là đỉnh/đáy pivot có thêm pivot khác cách nhau dưới 0,3 ATR.",
+            "Có nến chọc qua mức trong 3 nến trước (đóng ngoài vùng cũ 0,1 ATR).",
+            "Nến tín hiệu đóng cửa trở lại trong vùng, lệch quá 0,1 ATR, ngược hướng nến chọc.",
+            "Nếu giao dịch ngược: SL ngoài đỉnh/đáy bẫy (khoảng 1,5 ATR), mục tiêu 2–3 ATR.",
         ],
     },
-    {
-        "id": "choppy_no_trade",
+    "choppy_no_trade": {
         "name": "Thị trường nhiễu — đứng ngoài",
-        "description": (
-            "Giá dao động qua lại quanh EMA, không có xu hướng rõ, tín hiệu "
-            "liên tục mâu thuẫn — không có lợi thế, đúng nhất là đứng ngoài."
-        ),
         "bias": "none",
-        "timeframe": "M15",
-        "regime": "range",
+        "description": (
+            "Hệ số hiệu quả Kaufman 40 nến dưới 0,12, EMA20 và EMA50 dính nhau "
+            "(dưới 0,3 ATR), biên 40 nến dưới 6 ATR — không có lợi thế, đứng ngoài."
+        ),
         "explanation": (
-            "Giá chỉ dao động qua lại quanh EMA20, liên tục vượt lên rồi "
-            "quay xuống dưới, không lập được đỉnh/đáy cao dần hay thấp dần. "
-            "Trong thị trường nhiễu kiểu này, mọi tín hiệu mua/bán đều mâu "
-            "thuẫn nhau và SL dễ bị quét bởi các cú rung. Người giao dịch "
-            "kỷ luật nhận ra không có lợi thế và đứng ngoài chờ thị trường "
+            "Giá đi ngang kiểu nhiễu: hệ số hiệu quả Kaufman trên 40 nến dưới 0,12, "
+            "tức giá gần như không di chuyển thực so với tổng độ rung lắc. EMA20 "
+            "và EMA50 cách nhau dưới 0,3 ATR, biên dao động 40 nến dưới 6 ATR. Trong "
+            "trạng thái này các tín hiệu mua/bán liên tục mâu thuẫn và SL dễ bị quét "
+            "bởi nhịp rung — lựa chọn đúng theo sách là đứng ngoài chờ thị trường "
             "chọn hướng."
         ),
         "checklist": [
-            "Giá cắt lên xuống EMA liên tục, không giữ được một phía.",
-            "Không có chuỗi đỉnh-đáy cao dần hay thấp dần rõ ràng.",
-            "Các mẫu giá xuất hiện rồi thất bại chỉ sau vài nến.",
-            "Không có lợi thế thì không giao dịch — chờ thị trường chọn hướng.",
+            "Hệ số hiệu quả Kaufman 40 nến dưới 0,12.",
+            "EMA20 và EMA50 cách nhau dưới 0,3 ATR.",
+            "Biên dao động 40 nến dưới 6 ATR.",
+            "Không có mẫu giao dịch nào khác xuất hiện tại nến này.",
         ],
     },
-]
-_TYPE_MAP = {item["id"]: item for item in _SIGNAL_TYPES}
-_BUILDERS: dict[str, object] = {}
+}
 
-
-def _builder(type_id: str):
-    def wrap(fn):
-        _BUILDERS[type_id] = fn
-        return fn
-
-    return wrap
+TYPE_ORDER = tuple(TYPE_INFO)
 
 
 def signal_type_ids() -> list[str]:
-    return [item["id"] for item in _SIGNAL_TYPES]
+    return list(TYPE_ORDER)
 
 
 def list_signal_types() -> list[dict]:
     return [
         {
-            "id": item["id"],
-            "name": item["name"],
-            "description": item["description"],
-            "bias": item["bias"],
+            "id": type_id,
+            "name": meta["name"],
+            "description": meta["description"],
+            "bias": meta["bias"],
         }
-        for item in _SIGNAL_TYPES
+        for type_id, meta in TYPE_INFO.items()
     ]
 
 
-def _mk_bar(t: int, o: float, c: float, up_extra: float, down_extra: float, volume: float) -> dict:
-    c = round(min(max(c, market_sim.MIN_PRICE), market_sim.MAX_PRICE), 2)
-    o = round(o, 2)
-    high = round(min(max(o, c) + max(up_extra, 0.0), market_sim.MAX_PRICE), 2)
-    low = round(max(min(o, c) - max(down_extra, 0.0), market_sim.MIN_PRICE), 2)
+def clear_cache() -> None:
+    """Xóa cache drills.json (dùng khi test hoặc sau khi quét lại kho đề)."""
+    with _cache_lock:
+        _drills_cache.clear()
+
+
+def load_drills() -> dict:
+    """Nội dung drills.json (cache theo mtime); DataUnavailable nếu chưa có/không đọc được."""
+    path = Path(get_settings().market_data_dir) / DRILLS_NAME
+    try:
+        mtime = path.stat().st_mtime
+    except OSError as error:
+        raise DataUnavailable(
+            "Chưa có kho đề luyện (drills.json). Hãy chạy python -m app.build_drills."
+        ) from error
+    key = (str(path), mtime)
+    with _cache_lock:
+        cached = _drills_cache.get(key)
+    if cached is not None:
+        return cached
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise DataUnavailable("Kho đề luyện (drills.json) không đọc được.") from error
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise DataUnavailable("Kho đề luyện (drills.json) không đúng định dạng.")
+    with _cache_lock:
+        if len(_drills_cache) >= 8:
+            _drills_cache.clear()
+        _drills_cache[key] = data
+    return data
+
+
+def _fmt_price(value: float) -> str:
+    """Số kiểu Việt Nam: 2.650,35."""
+    text = f"{value:,.2f}"
+    return text.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def _drill_id(item: dict) -> str:
+    """ID tất định dạng m-<số>, không lộ tên loại."""
+    raw = f"{item['type']}|{item['timeframe']}|{item['t']}".encode("utf-8")
+    number = int(hashlib.sha256(raw).hexdigest()[:12], 16) % 1_000_000_000
+    return f"m-{number}"
+
+
+def _row_dict(row: tuple) -> dict:
+    t, o, h, low, c, v, spread = row
     return {
         "t": int(t),
         "o": o,
-        "h": high,
+        "h": h,
         "l": low,
         "c": c,
-        "v": max(int(round(volume)), 1),
+        "v": v,
+        "s": round(max(spread, MIN_SPREAD), 2),
     }
 
 
-def _bar_scale(ctx: list[dict]) -> float:
-    values = indicators.atr(ctx, 14)
-    last = values[-1] if values else None
-    price = ctx[-1]["c"] if ctx else 2700.0
-    floor = price * 0.0005
-    return max(float(last), floor) if last else floor
-
-
-def _closes(ctx: list[dict], bars: list[dict]) -> list[float]:
-    return [bar["c"] for bar in ctx] + [bar["c"] for bar in bars]
-
-
-@_builder("breakout_retest")
-def _build_breakout_retest(ctx, scale, rng, t_start, tf, vol_base):
-    level = max(bar["h"] for bar in ctx)
-    bars: list[dict] = []
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-
-    o = ctx[-1]["c"]
-    for _ in range(3):
-        step = max(0.08 * scale, (level - o) * 0.45)
-        c = min(o + step, level - 0.2 * scale)
-        add(
-            o,
-            c,
-            rng.uniform(0.04, 0.1) * scale,
-            rng.uniform(0.1, 0.2) * scale,
-            vol_base * rng.uniform(0.8, 1.2),
-        )
-        o = bars[-1]["c"]
-    add(o, level + 0.45 * scale, 0.12 * scale, 0.2 * scale, vol_base * 1.9)
-    add(bars[-1]["c"], level + 0.18 * scale, 0.08 * scale, 0.28 * scale, vol_base * 1.2)
-    add(bars[-1]["c"], level + 0.42 * scale, 0.08 * scale, 0.12 * scale, vol_base * 1.4)
-    return bars, 0, "buy", {"level": level}
-
-
-@_builder("pinbar_support")
-def _build_pinbar_support(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-
-    p0 = ctx[-1]["c"]
-    support = p0 - 1.4 * scale
-    o = p0
-    for step in range(4):
-        add(
-            o,
-            p0 - (0.3 + 0.3 * step) * scale,
-            rng.uniform(0.05, 0.1) * scale,
-            0.12 * scale,
-            vol_base * rng.uniform(1.0, 1.4),
-        )
-        o = bars[-1]["c"]
-    add(o, p0 - 0.85 * scale, 0.1 * scale, 0.12 * scale, vol_base * 0.9)
-    o = bars[-1]["c"]
-    add(o, p0 - 1.1 * scale, 0.06 * scale, 0.1 * scale, vol_base * 1.1)
-    o = bars[-1]["c"]
-    add(o, p0 - 1.32 * scale, 0.04 * scale, 0.08 * scale, vol_base * 1.3)
-    o = bars[-1]["c"]
-    hammer_low = support - 0.55 * scale
-    add(o, o + 0.06 * scale, 0.14 * scale, o - hammer_low, vol_base * 1.8)
-    return bars, 0, "buy", {"level": support}
-
-
-@_builder("pinbar_resistance")
-def _build_pinbar_resistance(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-
-    p0 = ctx[-1]["c"]
-    resistance = p0 + 1.4 * scale
-    o = p0
-    for step in range(4):
-        add(
-            o,
-            p0 + (0.3 + 0.3 * step) * scale,
-            0.12 * scale,
-            rng.uniform(0.05, 0.1) * scale,
-            vol_base * rng.uniform(1.0, 1.4),
-        )
-        o = bars[-1]["c"]
-    add(o, p0 + 0.85 * scale, 0.12 * scale, 0.1 * scale, vol_base * 0.9)
-    o = bars[-1]["c"]
-    add(o, p0 + 1.1 * scale, 0.1 * scale, 0.06 * scale, vol_base * 1.1)
-    o = bars[-1]["c"]
-    add(o, p0 + 1.32 * scale, 0.08 * scale, 0.04 * scale, vol_base * 1.3)
-    o = bars[-1]["c"]
-    star_high = resistance + 0.55 * scale
-    add(o, o - 0.06 * scale, star_high - max(o, o - 0.06 * scale), 0.14 * scale, vol_base * 1.8)
-    return bars, 0, "sell", {"level": resistance}
-
-
-@_builder("rsi_bull_divergence")
-def _build_rsi_bull_divergence(ctx, scale, rng, t_start, tf, vol_base):
-    p0 = ctx[-1]["c"]
-
-    def assemble(d1, d2, u):
-        bars: list[dict] = []
-
-        def add(o, c, up, down, vol):
-            bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-
-        o = p0
-        for step in range(1, 9):
-            add(
-                o,
-                p0 - d1 * step * scale,
-                rng.uniform(0.04, 0.08) * scale,
-                0.12 * scale,
-                vol_base * rng.uniform(1.0, 1.4),
-            )
-            o = bars[-1]["c"]
-        for step in range(1, 4):
-            add(
-                o,
-                p0 - (8 * d1 - 0.35 * step) * scale,
-                rng.uniform(0.08, 0.12) * scale,
-                0.1 * scale,
-                vol_base * rng.uniform(0.8, 1.1),
-            )
-            o = bars[-1]["c"]
-        moves = [-d2, -d2, u, -d2, -d2, u, -d2, -d2, -d2, -d2]
-        for move in moves:
-            c = o + move * scale
-            up_extra = (
-                rng.uniform(0.06, 0.1) * scale
-                if move > 0
-                else rng.uniform(0.03, 0.06) * scale
-            )
-            add(o, c, up_extra, 0.12 * scale, vol_base * rng.uniform(0.9, 1.3))
-            o = bars[-1]["c"]
-        add(o, o + 0.5 * scale, 0.1 * scale, 0.1 * scale, vol_base * 1.4)
-        return bars
-
-    best = None
-    best_diff = -1e9
-    for d1 in (0.5, 0.7, 0.9):
-        for d2 in (0.32, 0.38, 0.45):
-            for u in (0.4, 0.6):
-                candidate = assemble(d1, d2, u)
-                rsi_values = indicators.rsi(_closes(ctx, candidate), 14)
-                i1 = len(ctx) + 7
-                i2 = len(ctx) + 20
-                if rsi_values[i1] is None or rsi_values[i2] is None:
-                    continue
-                diff = rsi_values[i2] - rsi_values[i1]
-                if diff > best_diff:
-                    best_diff = diff
-                    best = candidate
-                if diff > 1.5:
-                    return candidate, 0, "buy", {}
-    return best, 0, "buy", {}
-
-
-@_builder("rsi_bear_divergence")
-def _build_rsi_bear_divergence(ctx, scale, rng, t_start, tf, vol_base):
-    p0 = ctx[-1]["c"]
-
-    def assemble(d1, d2, u):
-        bars: list[dict] = []
-
-        def add(o, c, up, down, vol):
-            bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-
-        o = p0
-        for step in range(1, 9):
-            add(
-                o,
-                p0 + d1 * step * scale,
-                0.12 * scale,
-                rng.uniform(0.04, 0.08) * scale,
-                vol_base * rng.uniform(1.0, 1.4),
-            )
-            o = bars[-1]["c"]
-        for step in range(1, 4):
-            add(
-                o,
-                p0 + (8 * d1 - 0.35 * step) * scale,
-                0.1 * scale,
-                rng.uniform(0.08, 0.12) * scale,
-                vol_base * rng.uniform(0.8, 1.1),
-            )
-            o = bars[-1]["c"]
-        moves = [d2, d2, -u, d2, d2, -u, d2, d2, d2, d2]
-        for move in moves:
-            c = o + move * scale
-            up_extra = (
-                0.12 * scale
-                if move > 0
-                else rng.uniform(0.03, 0.06) * scale
-            )
-            add(o, c, up_extra, rng.uniform(0.09, 0.13) * scale, vol_base * rng.uniform(0.9, 1.3))
-            o = bars[-1]["c"]
-        add(o, o - 0.5 * scale, 0.1 * scale, 0.1 * scale, vol_base * 1.4)
-        return bars
-
-    best = None
-    best_diff = -1e9
-    for d1 in (0.5, 0.7, 0.9):
-        for d2 in (0.32, 0.38, 0.45):
-            for u in (0.4, 0.6):
-                candidate = assemble(d1, d2, u)
-                rsi_values = indicators.rsi(_closes(ctx, candidate), 14)
-                i1 = len(ctx) + 7
-                i2 = len(ctx) + 20
-                if rsi_values[i1] is None or rsi_values[i2] is None:
-                    continue
-                diff = rsi_values[i1] - rsi_values[i2]
-                if diff > best_diff:
-                    best_diff = diff
-                    best = candidate
-                if diff > 1.5:
-                    return candidate, 0, "sell", {}
-    return best, 0, "sell", {}
-
-
-@_builder("ema_pullback_up")
-def _build_ema_pullback_up(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-    closes = [bar["c"] for bar in ctx]
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-        closes.append(bars[-1]["c"])
-
-    def ema_now():
-        values = indicators.ema(closes, 20)
-        return values[-1]
-
-    o = ctx[-1]["c"]
-    recovered = 0
-    while o < ema_now() + 0.3 * scale and recovered < 10:
-        add(
-            o,
-            o + 0.45 * scale,
-            rng.uniform(0.08, 0.12) * scale,
-            rng.uniform(0.08, 0.12) * scale,
-            vol_base * rng.uniform(1.0, 1.4),
-        )
-        o = bars[-1]["c"]
-        recovered += 1
-    for _ in range(3):
-        add(
-            o,
-            o + 0.4 * scale,
-            rng.uniform(0.1, 0.14) * scale,
-            rng.uniform(0.06, 0.1) * scale,
-            vol_base * rng.uniform(0.9, 1.2),
-        )
-        o = bars[-1]["c"]
-    gap = max(o - ema_now(), 0.5 * scale)
-    for _ in range(2):
-        add(
-            o,
-            o - 0.3 * gap,
-            rng.uniform(0.04, 0.08) * scale,
-            rng.uniform(0.08, 0.12) * scale,
-            vol_base * rng.uniform(0.8, 1.0),
-        )
-        o = bars[-1]["c"]
-    ema = ema_now()
-    touch_close = ema + 0.05 * scale
-    add(o, touch_close, 0.08 * scale, touch_close - (ema - 0.12 * scale), vol_base * 1.3)
-    add(bars[-1]["c"], bars[-1]["c"] + 0.4 * scale, 0.1 * scale, 0.1 * scale, vol_base * 1.4)
-    return bars, 0, "buy", {"level": ema}
-
-
-@_builder("ema_pullback_down")
-def _build_ema_pullback_down(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-    closes = [bar["c"] for bar in ctx]
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-        closes.append(bars[-1]["c"])
-
-    def ema_now():
-        return indicators.ema(closes, 20)[-1]
-
-    o = ctx[-1]["c"]
-    rolled = 0
-    while o > ema_now() - 0.3 * scale and rolled < 10:
-        add(
-            o,
-            o - 0.45 * scale,
-            rng.uniform(0.08, 0.12) * scale,
-            rng.uniform(0.08, 0.12) * scale,
-            vol_base * rng.uniform(1.0, 1.4),
-        )
-        o = bars[-1]["c"]
-        rolled += 1
-    for _ in range(3):
-        add(
-            o,
-            o - 0.4 * scale,
-            rng.uniform(0.06, 0.1) * scale,
-            rng.uniform(0.1, 0.14) * scale,
-            vol_base * rng.uniform(0.9, 1.2),
-        )
-        o = bars[-1]["c"]
-    gap = max(ema_now() - o, 0.5 * scale)
-    for _ in range(2):
-        add(
-            o,
-            o + 0.3 * gap,
-            rng.uniform(0.08, 0.12) * scale,
-            rng.uniform(0.04, 0.08) * scale,
-            vol_base * rng.uniform(0.8, 1.0),
-        )
-        o = bars[-1]["c"]
-    ema = ema_now()
-    touch_close = ema - 0.05 * scale
-    add(o, touch_close, (ema + 0.12 * scale) - max(o, touch_close), 0.08 * scale, vol_base * 1.3)
-    add(bars[-1]["c"], bars[-1]["c"] - 0.4 * scale, 0.1 * scale, 0.1 * scale, vol_base * 1.4)
-    return bars, 0, "sell", {"level": ema}
-
-
-@_builder("macd_cross")
-def _build_macd_cross(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-    closes = [bar["c"] for bar in ctx]
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-        closes.append(bars[-1]["c"])
-
-    def hist_now():
-        return indicators.macd(closes, 12, 26, 9)[2][-1]
-
-    o = ctx[-1]["c"]
-    pressed = 0
-    while hist_now() > -0.3 * scale and pressed < 12:
-        add(
-            o,
-            o - 0.45 * scale,
-            rng.uniform(0.04, 0.08) * scale,
-            rng.uniform(0.1, 0.14) * scale,
-            vol_base * rng.uniform(1.0, 1.4),
-        )
-        o = bars[-1]["c"]
-        pressed += 1
-    size = 0.5 * scale
-    lifted = 0
-    while hist_now() <= 0.0 and lifted < 16:
-        add(
-            o,
-            o + size,
-            rng.uniform(0.08, 0.12) * scale,
-            rng.uniform(0.04, 0.08) * scale,
-            vol_base * rng.uniform(1.1, 1.6),
-        )
-        o = bars[-1]["c"]
-        size *= 1.18
-        lifted += 1
-    return bars, 0, "buy", {}
-
-
-@_builder("bollinger_squeeze_break")
-def _build_bollinger_squeeze_break(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-    closes = [bar["c"] for bar in ctx]
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-        closes.append(bars[-1]["c"])
-
-    o = ctx[-1]["c"]
-    for _ in range(20):
-        c = o + rng.uniform(-0.06, 0.06) * scale
-        add(
-            o,
-            c,
-            rng.uniform(0.02, 0.05) * scale,
-            rng.uniform(0.02, 0.05) * scale,
-            vol_base * rng.uniform(0.4, 0.7),
-        )
-        o = bars[-1]["c"]
-    upper = indicators.bollinger(closes, 20, 2.0)[0][-1]
-    add(o, o + 1.0 * scale, 0.25 * scale, 0.1 * scale, vol_base * 2.2)
-    return bars, 0, "buy", {"level": upper}
-
-
-@_builder("false_breakout")
-def _build_false_breakout(ctx, scale, rng, t_start, tf, vol_base):
-    level = max(bar["h"] for bar in ctx)
-    bars: list[dict] = []
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-
-    o = ctx[-1]["c"]
-    for _ in range(4):
-        step = max(0.08 * scale, (level - o) * 0.45)
-        c = min(o + step, level - 0.15 * scale)
-        add(
-            o,
-            c,
-            rng.uniform(0.04, 0.1) * scale,
-            rng.uniform(0.08, 0.16) * scale,
-            vol_base * rng.uniform(0.8, 1.2),
-        )
-        o = bars[-1]["c"]
-    deep = rng.random() < 0.55
-    trap_close = level - (0.45 if deep else 0.1) * scale
-    trap_high = level + 0.55 * scale
-    trap_low = level - 0.55 * scale
-    add(
-        o,
-        trap_close,
-        trap_high - max(o, trap_close),
-        min(o, trap_close) - trap_low,
-        vol_base * 1.9,
-    )
-    add(
-        bars[-1]["c"],
-        bars[-1]["c"] - 0.3 * scale,
-        0.12 * scale,
-        0.15 * scale,
-        vol_base * 1.3,
-    )
-    if deep:
-        verdict = "cú phá vỡ thất bại rõ ràng và bán ngược hướng là lựa chọn đúng."
-        correct = "sell"
-    else:
-        verdict = "cú phá vỡ quá yếu để tin tưởng, chọn đứng ngoài là an toàn nhất."
-        correct = "stand_aside"
-    return bars, 0, correct, {"level": level, "verdict": verdict}
-
-
-@_builder("choppy_no_trade")
-def _build_choppy_no_trade(ctx, scale, rng, t_start, tf, vol_base):
-    bars: list[dict] = []
-    closes = [bar["c"] for bar in ctx]
-
-    def add(o, c, up, down, vol):
-        bars.append(_mk_bar(t_start + len(bars) * tf, o, c, up, down, vol))
-        closes.append(bars[-1]["c"])
-
-    def ema_now():
-        return indicators.ema(closes, 20)[-1]
-
-    o = ctx[-1]["c"]
-    up = True
-    for _ in range(12):
-        c = ema_now() + (1.0 if up else -1.0) * (
-            0.25 * scale + rng.uniform(-0.05, 0.05) * scale
-        )
-        add(
-            o,
-            c,
-            rng.uniform(0.1, 0.14) * scale,
-            rng.uniform(0.1, 0.14) * scale,
-            vol_base * rng.uniform(0.7, 1.1),
-        )
-        o = bars[-1]["c"]
-        up = not up
-    return bars, 0, "stand_aside", {}
-
-
-def _future_trend(rng, entry, atr, direction, n_bars):
-    tp = entry + direction * TP_ATR * atr
-    sl = entry - direction * SL_ATR * atr
-    win = rng.random() < rng.uniform(WIN_PROB_MIN, WIN_PROB_MAX)
-    drift = direction * atr * (0.22 if win else -0.14)
-    raw: list[tuple] = []
-    for _ in range(60):
-        raw = []
-        price = entry
-        resolved = False
-        for _i in range(n_bars):
-            o = price
-            step = drift if not resolved else direction * 0.08 * atr
-            c = o + step + rng.gauss(0.0, 0.42 * atr)
-            up = abs(rng.gauss(0.0, 0.18 * atr))
-            down = abs(rng.gauss(0.0, 0.18 * atr))
-            if not resolved:
-                if direction > 0:
-                    if win:
-                        c = max(c, sl + 0.1 * atr)
-                        up = min(up, max(tp - max(o, c), 0.0))
-                        down = min(down, max(min(o, c) - sl - 0.06 * atr, 0.0))
-                        resolved = max(o, c) + up >= tp
-                    else:
-                        c = min(c, tp - 0.1 * atr)
-                        up = min(up, max(tp - max(o, c), 0.0))
-                        resolved = min(o, c) - down <= sl
-                else:
-                    if win:
-                        c = min(c, sl - 0.1 * atr)
-                        down = min(down, max(min(o, c) - tp, 0.0))
-                        up = min(up, max(sl - max(o, c) - 0.06 * atr, 0.0))
-                        resolved = min(o, c) - down <= tp
-                    else:
-                        c = max(c, tp + 0.1 * atr)
-                        down = min(down, max(min(o, c) - tp - 0.06 * atr, 0.0))
-                        resolved = max(o, c) + up >= sl
-            raw.append((o, c, up, down))
-            price = c
-        if resolved:
-            break
-    return raw
-
-
-def _future_chop(rng, entry, atr, n_bars):
-    anchor = entry - 0.15 * atr
-    raw: list[tuple] = []
-    price = entry
-    for _ in range(n_bars):
-        o = price
-        c = o + (anchor - o) * 0.3 + rng.gauss(0.0, 0.3 * atr)
-        if rng.random() < 0.1:
-            c -= rng.uniform(0.4, 0.8) * atr
-        raw.append(
-            (
-                o,
-                c,
-                abs(rng.gauss(0.0, 0.15 * atr)),
-                abs(rng.gauss(0.0, 0.15 * atr)),
-            )
-        )
-        price = c
-    return raw
-
-
-def _raw_to_bars(raw, t_start, tf, vol_base, rng) -> list[dict]:
-    bars = []
-    for i, (o, c, up, down) in enumerate(raw):
-        bars.append(
-            _mk_bar(
-                t_start + i * tf,
-                o,
-                c,
-                up,
-                down,
-                vol_base * rng.uniform(0.7, 1.5),
-            )
-        )
-    return bars
-
-
-def _resolve_type(type_id: str, seed: int) -> dict:
-    if type_id == "random":
-        picker = random.Random(seed * 7919 + 13)
-        return _SIGNAL_TYPES[picker.randrange(len(_SIGNAL_TYPES))]
-    meta = _TYPE_MAP.get(type_id)
-    if meta is None:
-        raise KeyError(type_id)
-    return meta
-
-
-def build_drill(type_id: str, seed: int) -> dict:
-    meta = _resolve_type(type_id, seed)
-    builder = _BUILDERS.get(meta["id"])
-    if builder is None:
-        raise KeyError(meta["id"])
-    type_index = signal_type_ids().index(meta["id"])
-    rng = random.Random((seed * 1000003 + type_index * 31 + 7) % 2147483647)
-    tf = meta["timeframe"]
-    ctx = market_sim.simulate_candles(
-        rng.randrange(1, 2147483647), tf, CTX_BARS, meta["regime"]
-    )
-    scale = _bar_scale(ctx)
-    tf_sec = market_sim.TIMEFRAME_SECONDS[tf]
-    t_start = ctx[-1]["t"] + tf_sec
-    vol_base = float(market_sim.BASE_VOLUME[tf])
-    graft, z0, correct, detail = builder(ctx, scale, rng, t_start, tf_sec, vol_base)
-    bars = ctx + graft
+def _index_of_t(rows: list[tuple], ts: int) -> int | None:
+    index = bisect_left(rows, ts, key=lambda row: row[0])
+    if index < len(rows) and rows[index][0] == ts:
+        return index
+    return None
+
+
+def _stats_of(pool: dict, type_id: str) -> dict:
+    raw = pool.get("stats", {}).get(type_id) or {}
+    return {
+        "n": int(raw.get("n") or 0),
+        "win_pct": raw.get("win_pct"),
+        "avg_r": raw.get("avg_r"),
+        "baseline_win_pct": raw.get("baseline_win_pct"),
+    }
+
+
+def _zone_of(detail: dict, bars: list[dict]) -> dict:
     signal_index = len(bars) - 1
-    atr_values = indicators.atr(bars, 14)
-    atr_value = atr_values[-1] if atr_values and atr_values[-1] else scale
-    atr_value = round(float(atr_value), 4)
-    entry = bars[-1]["c"]
-    n_fut = rng.randint(FUTURE_MIN_BARS, FUTURE_MAX_BARS)
-    if correct == "stand_aside":
-        raw = _future_chop(rng, entry, atr_value, n_fut)
-    else:
-        raw = _future_trend(
-            rng, entry, atr_value, 1 if correct == "buy" else -1, n_fut
-        )
-    future = _raw_to_bars(raw, t_start + len(graft) * tf_sec, tf_sec, vol_base, rng)
-    zone_bars = bars[len(ctx) + z0 : signal_index + 1]
-    zone = {
-        "from_index": len(ctx) + z0,
+    back = int(detail.get("zone_from") or 0)
+    from_index = max(0, signal_index - back)
+    zone_bars = bars[from_index : signal_index + 1]
+    return {
+        "from_index": from_index,
         "to_index": signal_index,
         "price_low": min(bar["l"] for bar in zone_bars),
         "price_high": max(bar["h"] for bar in zone_bars),
     }
+
+
+_DETAIL_MISSING = (
+    "Mẫu đề luyện thiếu số liệu để tạo lời giải thích; hãy chạy lại python -m app.build_drills."
+)
+
+
+def _explanation_of(item: dict) -> str:
+    meta = TYPE_INFO[item["type"]]
+    detail = item.get("detail") or {}
+    values: dict[str, object] = {}
+    if "{level}" in meta["explanation"]:
+        level = item.get("level")
+        if level is None:
+            raise DataUnavailable(_DETAIL_MISSING)
+        values["level"] = _fmt_price(float(level))
+    if "{gap}" in meta["explanation"]:
+        gap, rsi1, rsi2 = detail.get("gap"), detail.get("rsi1"), detail.get("rsi2")
+        if gap is None or rsi1 is None or rsi2 is None:
+            raise DataUnavailable(_DETAIL_MISSING)
+        values["gap"] = int(gap)
+        values["rsi1"] = rsi1
+        values["rsi2"] = rsi2
+    return meta["explanation"].format(**values)
+
+
+def _drill_from_item(item: dict, pool: dict) -> dict:
+    timeframe = item["timeframe"]
+    meta = TYPE_INFO.get(item["type"])
+    if meta is None:
+        raise DataUnavailable("Kho đề luyện chứa loại mẫu không nhận diện được.")
+    rows = real_rows(timeframe)
+    if not rows:
+        raise DataUnavailable(f"Chưa có dữ liệu giá XAU/USD cho khung {timeframe}.")
+    ts = int(item["t"])
+    index = _index_of_t(rows, ts)
+    if index is None or index + 1 < BARS_IN_DRILL:
+        raise DataUnavailable("Nến thật cho đề luyện không còn đủ dữ liệu quá khứ.")
+    if len(rows) - index - 1 < FUTURE_BARS:
+        raise DataUnavailable("Nến thật cho đề luyện không còn đủ dữ liệu tương lai.")
+    detail = item.get("detail") or {}
+    atr_value = float(detail.get("atr") or 0.0)
+    if atr_value <= 0:
+        raise DataUnavailable("Mẫu đề luyện thiếu ATR.")
+    bars = [_row_dict(row) for row in rows[index - BARS_IN_DRILL + 1 : index + 1]]
+    future = [_row_dict(row) for row in rows[index + 1 : index + FUTURE_BARS + 1]]
     return {
-        "id": f"{meta['id']}-{seed}",
-        "type": meta["id"],
+        "id": _drill_id(item),
+        "type": item["type"],
         "name": meta["name"],
-        "timeframe": tf,
+        "timeframe": timeframe,
         "bars": bars,
         "future": future,
-        "signal_index": signal_index,
-        "atr": atr_value,
-        "correct": correct,
-        "zone": zone,
-        "explanation": meta["explanation"].format(**detail),
+        "signal_index": len(bars) - 1,
+        "atr": round(atr_value, 4),
+        "correct": item["dir"],
+        "zone": _zone_of(detail, bars),
+        "explanation": _explanation_of(item),
         "checklist": list(meta["checklist"]),
+        "time": ts,
+        "stats": _stats_of(pool, item["type"]),
+        "spread": round(max(rows[index][6], MIN_SPREAD), 2),
     }
+
+
+def build_drill(type_id: str, seed: int) -> dict:
+    """Một đề luyện: chọn mẫu từ drills.json, cắt nến thật quanh mẫu đó.
+
+    Với type="random": chọn loại đều nhau (trong các loại đang có mẫu) rồi
+    chọn mẫu theo seed. Cùng seed luôn ra cùng đề.
+    """
+    pool = load_drills()
+    items = pool["items"]
+    if type_id == "random":
+        available = sorted({item["type"] for item in items if item["type"] in TYPE_INFO})
+        if not available:
+            raise DataUnavailable("Kho đề luyện trống, chưa có mẫu nào.")
+        type_id = available[random.Random(f"random|{seed}").randrange(len(available))]
+    meta = TYPE_INFO.get(type_id)
+    if meta is None:
+        raise KeyError(type_id)
+    mine = [item for item in items if item.get("type") == type_id]
+    if not mine:
+        raise DataUnavailable(f"Chưa có mẫu nào cho loại “{meta['name']}” trong kho đề.")
+    rng = random.Random(f"{type_id}|{seed}")
+    item = mine[rng.randrange(len(mine))]
+    return _drill_from_item(item, pool)

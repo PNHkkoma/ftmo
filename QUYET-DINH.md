@@ -16,3 +16,20 @@ Không còn S1. Opus NHẬN toàn bộ 8 S2 và 3 S3.
 
 ## 12/12/2026 - Thanh tra ứng dụng vòng 3 (vòng cuối)
 Gemini kết luận CHUA_DAT: 12/12 lỗi vòng trước đã sửa, còn 2 S2 do bản sửa gây ra (V3-01, V3-02) và 1 S3 (V3-03). Opus NHẬN cả 3, giao GLM sửa. Hết 3 vòng nên việc deploy chờ chủ dự án quyết (LUAT-TEAM mục 6).
+
+## V2 — dữ liệu thật và giải thích lệnh (12/12/2026)
+- Bỏ hẳn bộ sinh giá mô phỏng. Chủ dự án yêu cầu 100% dữ liệu thực tế.
+- Nến H1/H4 lúc 0h server giai đoạn 7/2012–1/2021 của FTMO là nến gộp cả ngày (2.193 nến H1). `ingest.py` loại bỏ; không vá bằng số tự nghĩ ra.
+- Luyện tập lấy dữ liệu từ 2013 vì 2010–2012 giờ nến lệch với lịch kinh tế.
+- Nguồn tin: lịch kinh tế MT5 (2010 tới nay), FRED, và kho sự kiện lớn tự biên soạn có liên kết nguồn, kiểm bằng `scripts/verify_sources.py`. GDELT không dùng được vì chặn truy cập.
+- Không trích lời chuyên gia nếu trang được dẫn không chứa tên người đó.
+- Chấm luyện tín hiệu tách hai phần: đọc đúng mẫu và kết quả thật, vì mẫu đúng vẫn có thể thua.
+
+## Quy tắc thêm cho thợ (12/12/2026)
+- Cấm tắt tiến trình theo tên hay theo bộ lọc rộng (`Get-Process python | Stop-Process`, `taskkill /IM`). Chỉ tắt đúng PID do chính mình vừa mở. Lý do: một thợ đã tắt mọi Python chạy ngầm trên máy chủ dự án khi dọn máy chủ thử.
+## Trọng tài sau khi Gemini soát nội dung V2 (33 phát hiện)
+- Nhận 31: N-01 tới N-14, N-17 tới N-33. Sửa bài học ch1, ch4; nguồn và nội dung events.json, legends.json; đổi tên, tóm tắt, mã của 15 tình huống để không lộ kết quả.
+- Bác N-15, N-16: trang tính biến động từ giá đóng cửa TRƯỚC `from`, nên đã gồm gap cuối tuần (+2,25% và −2,78%). Kéo `from` về thứ sáu sẽ làm lộ tin trước khi nó xảy ra.
+- Nghi ngờ về con số 837 nhịp hồi: công bố cách tính trong `scripts/lesson_stats.py`, chạy lại ra đúng số.
+- Từ phát hiện này thêm hai trường `reveal` và `flash`: phiên phát lại chỉ thấy điều người ta biết lúc đó.
+- Bỏ số "dự báo" của lịch MT5: đó là ước tính của MetaQuotes, không phải đồng thuận thị trường, và sai rất xa. Chỉ hiện số thực tế và kỳ trước.

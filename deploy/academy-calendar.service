@@ -1,0 +1,8 @@
+[Unit]
+Description=Xuất lại lịch kinh tế từ MT5
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/ftmo/scripts/refresh_data.sh calendar
+TimeoutStartSec=900
