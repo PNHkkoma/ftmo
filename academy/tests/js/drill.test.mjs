@@ -7,6 +7,8 @@ import {
   applyDrillResult,
   typeAccuracy,
   overallAccuracy,
+  buildChartConfig,
+  chartTypeFor,
 } from '../../app/static/js/pages/drill.js';
 
 function approx(actual, expected, eps = 1e-9, msg = '') {
@@ -236,4 +238,61 @@ test('Thống kê: typeAccuracy và overallAccuracy tính phần trăm chính x�
   approx(overallAccuracy(st), 60, 1e-9, '3/5 = 60%');
   assert.equal(overallAccuracy(null), 0);
   assert.equal(overallAccuracy(emptyDrillStats()), 0);
+});
+
+/* ---- S2: chế độ Ngẫu nhiên không được lộ loại tín hiệu trước khi chốt ---- */
+
+function makeBars(count, start) {
+  const bars = [];
+  let price = start;
+  for (let i = 0; i < count; i++) {
+    price += i % 2 === 0 ? 1.2 : -0.9;
+    bars.push({ o: price - 0.5, h: price + 1, l: price - 1, c: price });
+  }
+  return bars;
+}
+
+test("buildChartConfig('random'): cấu hình trung lập như nhau cho mọi đề, markers rỗng", () => {
+  const bars60 = makeBars(60, 2000);
+  const bars90 = makeBars(90, 1980);
+  assert.ok(bars60.length >= 60, 'dùng ít nhất 60 nến');
+  const cfg1 = buildChartConfig('random', bars60);
+  const cfg2 = buildChartConfig('random', bars90);
+
+  assert.equal(cfg1.overlays.length, 4, 'EMA 20, EMA 50, Bollinger trên, Bollinger dưới');
+  assert.equal(cfg1.panes.length, 2, 'pane RSI và pane MACD');
+  assert.deepEqual(cfg1.panes.map((p) => p.name), ['RSI (14)', 'MACD (12/26/9)']);
+  assert.deepEqual(cfg1.panes[0].range, [0, 100], 'RSI có dải 0..100');
+  assert.equal(cfg1.panes[1].series.length, 3, 'MACD có hist + macd + signal');
+  assert.equal(cfg1.legend.length, 6, 'legend đủ mục cho 4 overlay + 2 pane');
+  assert.equal(cfg1.markers.length, 0, 'không marker đỉnh/đáy phân kỳ lộ đáp án');
+
+  assert.equal(cfg2.overlays.length, cfg1.overlays.length, 'cùng số overlay giữa hai đề');
+  assert.equal(cfg2.panes.length, cfg1.panes.length, 'cùng số pane giữa hai đề');
+  assert.equal(cfg2.legend.length, cfg1.legend.length, 'cùng số mục legend giữa hai đề');
+  assert.equal(cfg2.markers.length, 0, 'đề khác vẫn markers rỗng');
+
+  const labels = cfg1.legend.map((l) => l.label).join(' | ');
+  assert.ok(labels.includes('EMA 20') && labels.includes('EMA 50'), 'legend có EMA');
+  assert.ok(labels.includes('Bollinger trên') && labels.includes('Bollinger dưới'), 'legend có Bollinger');
+  assert.ok(labels.includes('RSI') && labels.includes('MACD'), 'legend có RSI và MACD');
+
+  const tail = (values) => values.slice(-10).every((v) => isFinite(v));
+  for (const ov of cfg1.overlays) {
+    assert.ok(Array.isArray(ov.values) && ov.values.length === bars60.length, 'overlay đủ chiều dài nến');
+    assert.ok(tail(ov.values), 'chỉ báo được tính thật ở phần đuôi dãy');
+  }
+  for (const pane of cfg1.panes) {
+    for (const s of pane.series) {
+      assert.ok(Array.isArray(s.values) && s.values.length === bars60.length, 'pane đủ chiều dài nến');
+      assert.ok(tail(s.values), 'chuỗi pane được tính thật ở phần đuôi dãy');
+    }
+  }
+});
+
+test('chartTypeFor: random khi chưa chốt, trả loại thật sau khi chốt hoặc luyện đúng loại', () => {
+  assert.equal(chartTypeFor('random', 'macd_cross', false), 'random', 'chế độ random + chưa chốt → trung lập');
+  assert.equal(chartTypeFor('random', 'macd_cross', true), 'macd_cross', 'chế độ random + đã chốt → cấu hình đúng loại');
+  assert.equal(chartTypeFor('macd_cross', 'macd_cross', false), 'macd_cross', 'luyện đúng loại + chưa chốt → vẫn loại đó');
+  assert.equal(chartTypeFor('pinbar_support', 'ema_pullback_up', true), 'ema_pullback_up', 'đã chốt → luôn trả loại thật của đề');
 });

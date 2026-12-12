@@ -234,6 +234,9 @@ function swingLowIndices(bars, k = 3) {
 
 /**
  * Dựng overlay/pane/marker phù hợp từng loại tín hiệu:
+ * - random (chế độ ngẫu nhiên trước khi chốt): cấu hình trung lập giống hệt nhau
+ *   cho mọi đề — EMA 20/50, Bollinger 20/2, pane RSI(14) + MACD(12/26/9),
+ *   không marker — để không tiết lộ loại tín hiệu của đề;
  * - phân kỳ RSI: pane RSI(14) + đánh dấu hai đỉnh/đáy giá;
  * - giao cắt MACD: pane MACD(12/26/9);
  * - bóp Bollinger: dải Bollinger 20/2;
@@ -246,7 +249,32 @@ export function buildChartConfig(type, bars) {
   const panes = [];
   const markers = [];
   const legend = [];
-  if (type === 'bollinger_squeeze_break') {
+  if (type === 'random') {
+    /* Trung lập: cùng bộ chỉ báo cho mọi đề, không marker gợi ý đáp án. */
+    overlays.push({ values: ema(closes, 20), color: '#b8860b' }, { values: ema(closes, 50), color: '#5f635c' });
+    const bb = bollinger(closes, 20, 2);
+    overlays.push({ values: bb.upper, color: '#8a8d86' }, { values: bb.lower, color: '#8a8d86' });
+    const m = macd(closes);
+    panes.push(
+      { name: 'RSI (14)', series: [{ values: rsi(closes, 14), color: '#b8860b' }], range: [0, 100] },
+      {
+        name: 'MACD (12/26/9)',
+        series: [
+          { values: m.hist, type: 'hist', color: 'rgba(95, 99, 92, 0.5)' },
+          { values: m.macd, color: '#346538' },
+          { values: m.signal, color: '#b8860b' },
+        ],
+      }
+    );
+    legend.push(
+      { label: 'EMA 20', color: '#b8860b' },
+      { label: 'EMA 50', color: '#5f635c' },
+      { label: 'Bollinger trên', color: '#8a8d86' },
+      { label: 'Bollinger dưới', color: '#8a8d86' },
+      { label: 'RSI 14 (ô dưới)', color: '#b8860b' },
+      { label: 'MACD (ô dưới)', color: '#346538' }
+    );
+  } else if (type === 'bollinger_squeeze_break') {
     const bb = bollinger(closes, 20, 2);
     overlays.push(
       { values: bb.upper, color: '#8a8d86' },
@@ -285,6 +313,26 @@ export function buildChartConfig(type, bars) {
     legend.push({ label: 'EMA 20', color: '#b8860b' }, { label: 'EMA 50', color: '#5f635c' });
   }
   return { overlays, panes, markers, legend };
+}
+
+/**
+ * Loại cấu hình biểu đồ nên dựng cho đề: ở chế độ ngẫu nhiên, trước khi người học
+ * chốt lựa chọn thì trả 'random' (cấu hình trung lập, không lộ loại tín hiệu);
+ * sau khi chốt — hoặc khi luyện đúng một loại — trả về loại thật của đề.
+ */
+export function chartTypeFor(mode, drillType, answered) {
+  return mode === 'random' && !answered ? 'random' : drillType;
+}
+
+/* Dựng các mục legend (chấm màu + nhãn) từ cấu hình biểu đồ — dùng chung khi
+   hiện đề lần đầu và khi cập nhật khối .drill-legend sau khi chốt. */
+function legendItemsHtml(legend) {
+  return (legend || []).map((l) => `<span><i style="background:${l.color}"></i>${escapeHtml(l.label)}</span>`).join('');
+}
+
+function legendBlockHtml(legend) {
+  const items = legendItemsHtml(legend);
+  return items ? `<div class="drill-legend">${items}</div>` : '';
 }
 
 /* ---- Tiện ích mạng ---- */
@@ -349,6 +397,7 @@ export async function render(root) {
     loading: false,
     revealed: 0,
     baseCfg: { overlays: [], panes: [], markers: [], legend: [] },
+    revealCfg: { overlays: [], panes: [], markers: [], legend: [] },
     resultLines: [],
     exitMarker: null,
     quick: null,
@@ -595,16 +644,27 @@ export async function render(root) {
     if (!d || !chart) return;
     const fut = d.future.slice(0, Math.max(0, Math.min(futureCount, d.future.length)));
     const visible = d.bars.concat(fut);
-    const cfg = buildChartConfig(d.type, visible);
+    /* Chế độ ngẫu nhiên chưa chốt → cấu hình trung lập; đã chốt → cấu hình đúng loại.
+       Overlays/panes/legend tính trên `visible` (d.bars + nến tương lai) để EMA,
+       Bollinger, RSI, MACD chạy tiếp qua các nến được phát thêm. Marker lấy từ
+       bản tính trên d.bars (baseCfg/revealCfg lúc renderQuestion) để các đỉnh/đáy
+       phân kỳ không dịch chuyển khi nến tương lai xuất hiện. */
+    const cfgType = chartTypeFor(state.type, d.type, state.answered);
+    const fullCfg = buildChartConfig(cfgType, visible);
+    const barCfg = cfgType === 'random' ? state.baseCfg : state.revealCfg;
     chart.setBars(visible);
-    chart.setOverlays(cfg.overlays);
-    chart.setPanes(cfg.panes);
-    const markers = state.baseCfg.markers.slice();
+    chart.setOverlays(fullCfg.overlays);
+    chart.setPanes(fullCfg.panes);
+    const markers = barCfg.markers.slice();
     const sig = signalBarOf(d);
     if (sig.bar) markers.push({ index: sig.index, price: sig.bar.h, text: 'Tín hiệu', color: '#b8860b' });
     if (state.exitMarker && fut.length >= d.future.length) markers.push(state.exitMarker);
     chart.setMarkers(markers);
     chart.setLines(state.answered ? state.resultLines : []);
+    if (q.legend) {
+      const items = legendItemsHtml(fullCfg.legend);
+      if (q.legend.innerHTML !== items) q.legend.innerHTML = items;
+    }
     chart.schedule();
   }
 
@@ -612,8 +672,10 @@ export async function render(root) {
 
   function renderQuestion(d) {
     const sig = signalBarOf(d);
-    state.baseCfg = buildChartConfig(d.type, d.bars);
-    const legend = state.baseCfg.legend || [];
+    /* Trước khi chốt: chế độ ngẫu nhiên dựng cấu hình trung lập (chartTypeFor trả
+       'random') để không lộ loại đề; sau khi chốt chuyển sang cấu hình đúng loại. */
+    state.baseCfg = buildChartConfig(chartTypeFor(state.type, d.type, false), d.bars);
+    state.revealCfg = buildChartConfig(d.type, d.bars);
     const showType = state.type !== 'random';
     const safeCorrect = CHOICE_LABELS[d.correct] ? d.correct : 'stand_aside';
     els.drillArea.innerHTML = `
@@ -622,14 +684,14 @@ export async function render(root) {
           <span class="badge green">XAU/USD · ${escapeHtml(String(d.timeframe || 'H1'))}</span>
           ${showType ? `<span class="badge gold">${escapeHtml(drillTypeLabel(d))}</span>` : '<span class="badge">Đề ngẫu nhiên — tự nhận diện</span>'}
           <span class="badge">Dữ liệu mô phỏng</span>
-          ${d.id !== undefined && d.id !== null ? `<span class="muted small">Đề ${escapeHtml(String(d.id))} · seed ${state.seed}</span>` : `<span class="muted small">seed ${state.seed}</span>`}
+          <span class="muted small">Mã đề ${state.seed}</span>
           <span class="drill-timer js-timerbox hidden">⏱ <b class="js-timer-val">—</b></span>
         </div>
         <div class="chart-wrap drill-chart-wrap">
           <canvas class="drill-canvas" aria-label="Biểu đồ nến luyện tín hiệu"></canvas>
           <canvas class="drill-zone-canvas js-zone" aria-hidden="true"></canvas>
         </div>
-        ${legend.length ? `<div class="drill-legend">${legend.map((l) => `<span><i style="background:${l.color}"></i>${escapeHtml(l.label)}</span>`).join('')}</div>` : ''}
+        ${legendBlockHtml(state.baseCfg.legend)}
         <div class="drill-answer">
           <div class="drill-choices" role="group" aria-label="Chọn cách xử lý tín hiệu">
             <button type="button" class="choice-btn buy js-choice" data-choice="buy">▲ Mua (Long)</button>
@@ -663,6 +725,7 @@ export async function render(root) {
     q.ansError = els.drillArea.querySelector('.js-ans-error');
     q.result = els.drillArea.querySelector('.js-result');
     q.zone = els.drillArea.querySelector('.js-zone');
+    q.legend = els.drillArea.querySelector('.drill-legend');
     q.timerBox = els.drillArea.querySelector('.js-timerbox');
     q.timerVal = els.drillArea.querySelector('.js-timer-val');
 
