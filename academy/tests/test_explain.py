@@ -360,14 +360,14 @@ def test_explain_news_drift_from_events(env, client):
     assert [f["code"] for f in data["factors"]] == ["news_drift"]
     factor = data["factors"][0]
     assert factor["group"] == "market"
-    assert factor["title"] == "Giá trôi ngược khi thị trường phản ứng với tin lớn"
+    assert factor["title"] == "Giá đi ngược khi thị trường phản ứng với tin lớn"
     # Câu nhắc sự kiện dùng flash trong «», không dùng title.
     assert "sự kiện «Fed vừa giữ nguyên lãi suất.»" in factor["text"]
     assert "Fed tăng lãi suất và báo hiệu còn tăng" not in factor["text"]
     assert "giảm 6,00 USD" in factor["text"]
     assert "không có cú giật lớn" in factor["text"]
     assert data["key_bar"]["move"] == 6.0
-    assert data["verdict"]["title"] == "Giá trôi ngược khi thị trường phản ứng với tin lớn"
+    assert data["verdict"]["title"] == "Giá đi ngược khi thị trường phản ứng với tin lớn"
     assert data["verdict"]["title"] != data["verdict"]["label"]
     assert data["verdict"]["text"].endswith(
         "Tin như vậy không có trong lịch, thứ bảo vệ bạn là cắt lỗ và khối lượng nhỏ."
@@ -1110,3 +1110,22 @@ def test_medium_news_explains_a_very_large_bar(env, client):
     ).json()
     assert "news_shock" in [f["code"] for f in data["factors"]]
     assert data["verdict"]["code"] == "market"
+
+
+def test_news_gap_is_not_described_as_a_slow_drift(env, client):
+    """Giá nhảy gap đúng lúc có sự kiện lớn thì không được viết là đi ngược dần."""
+    bars = _flat_series(130)
+    last_close = bars[121][4]
+    top = last_close - 30.0
+    bars[122] = _bar(122, (top, top + 1.0, top - 3.0, top - 2.0))
+    _write_tf(env, "H1", bars)
+    event = {
+        "id": "su-kien", "from": "2024-03-09T01:30Z", "to": "2024-03-09T03:00Z",
+        "reveal": "2024-03-09T01:30Z", "title": "Tiêu đề", "flash": "Có tin bất ngờ.",
+    }  # fmt: skip
+    (env / "events.json").write_text(json.dumps([event], ensure_ascii=False), encoding="utf-8")
+    data = _post(client, exit_time=START + 122 * 3600, exit=top, sl=1994.0, reason="sl").json()
+    text = json.dumps(data, ensure_ascii=False)
+    assert "Có tin bất ngờ." in text
+    assert "đi ngược dần" not in text
+    assert "không có cú giật lớn" not in text

@@ -44,7 +44,7 @@ Yếu tố (mỗi yếu tố `{code,title,text,group}`; group: `market` | `avoid
 3. `news_shock` (market): shock ≥ 2 và có tin/sự kiện trùng nến then chốt (lịch impact 3, hoặc mục events.json phủ nến đó; shock ≥ 3 thì lịch impact 2 cũng tính).
 4. `known_event` (avoidable): shock ≥ 1.5 và có tin lớn biết trước trùng nến then chốt (kể cả khi nến đó là nến ra), tin ra trong 24 giờ sau khi nến vào lệnh đóng. Text nêu tên tin, giờ, số thực tế và kỳ trước nếu có, và câu: tin này có sẵn trong lịch trước khi bạn vào lệnh N giờ.
 5. `unexplained_shock` (market): shock ≥ 3 và không có tin nào. Text gọn một câu: kho tin không ghi nhận sự kiện nào trùng lúc đó.
-6. `news_drift` (market): lệnh lỗ, chưa có `news_shock`, và có mục events.json phủ nến then chốt. Title "Giá trôi ngược khi thị trường phản ứng với tin lớn" (verdict.title trùng ý); text nêu tên sự kiện, nến then chốt đi ngược bao nhiêu USD, và nói rõ không có cú giật lớn mà giá đi ngược dần.
+6. `news_drift` (market): lệnh lỗ, chưa có `news_shock`, và có mục events.json phủ nến then chốt. Title "Giá đi ngược khi thị trường phản ứng với tin lớn" (verdict.title trùng ý); text nêu tên sự kiện, nến then chốt đi ngược bao nhiêu USD, và nói rõ giá đi ngược dần, hoặc giá nhảy qua khoảng trống nếu nến mở cách giá đóng trước ≥ nửa mức đi.
 7. `no_sl` (avoidable).
 8. `counter_trend` (avoidable): lúc nến vào đóng cửa, chỉ dùng nến đã đóng ở mỗi khung, EMA20 so với EMA50 ngược hướng lệnh ở cả khung hiện tại lẫn khung lớn hơn (M15,H1→H4; H4→D1; D1 chỉ xét D1), và |EMA20−EMA50| ≥ 0.3A. Text cho người mới: "Lúc bạn mua, giá đang trong xu hướng giảm ở cả khung … (EMA20 nằm dưới EMA50)" (bán: xu hướng tăng, EMA20 nằm trên EMA50).
 9. `tight_sl` (avoidable): có SL và risk < 0.995·A (đặt đúng 1 ATR thì không tính).

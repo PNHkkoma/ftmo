@@ -72,7 +72,7 @@ _factor_titles = {
     "gap": "Gap khi mở phiên",
     "news_shock": "Nến sốc trùng tin",
     "known_event": "Vào lệnh trước tin lớn",
-    "news_drift": "Giá trôi ngược khi thị trường phản ứng với tin lớn",
+    "news_drift": "Giá đi ngược khi thị trường phản ứng với tin lớn",
     "unexplained_shock": "Nến sốc không rõ tin",
     "no_sl": "Không có cắt lỗ",
     "counter_trend": "Đi ngược xu hướng",
@@ -90,7 +90,7 @@ _VERDICT_TITLES = {
     "no_sl": "Không đặt cắt lỗ",
     "news_shock": "Giá giật mạnh đúng lúc có tin",
     "gap": "Giá nhảy qua mức cắt lỗ",
-    "news_drift": "Giá trôi ngược khi thị trường phản ứng với tin lớn",
+    "news_drift": "Giá đi ngược khi thị trường phản ứng với tin lớn",
     "unexplained_shock": "Nến giật bất thường, không rõ nguyên nhân",
     "counter_trend": "Đi ngược xu hướng",
     "tight_sl": "Cắt lỗ nằm trong vùng nhiễu",
@@ -707,6 +707,17 @@ def explain_trade(payload: dict) -> dict:
                 f"«{_event_label(drift_event)}»"
             )
         drift_word = "giảm" if direction > 0 else "tăng"
+        jump = abs(key_bar[1] - rows[key_index - 1][4])
+        # Giá mở cửa cách xa giá đóng trước đó (qua cuối tuần, qua giờ nghỉ): không phải trôi dần.
+        jumped = jump >= 0.5 * key_move
+        if jumped:
+            lead_detail = lead_detail.replace("đi ngược dần hướng lệnh", "nhảy ngược hướng lệnh")
+            ending = (
+                f"giá mở cửa cách giá đóng trước đó {_fmt(jump)} USD, tức là nhảy qua một khoảng "
+                "trống chứ không đi từng bước"
+            )
+        else:
+            ending = "giá đi ngược dần chứ không có cú giật lớn"
         if hidden_drift:
             text = (
                 f"{lead}: nến "
@@ -721,12 +732,11 @@ def explain_trade(payload: dict) -> dict:
             text = (
                 f"{lead}: nến "
                 f"{context.local_time_str(key_t)} {drift_word} {_fmt(key_move)} USD so với nến "
-                "trước, ngược hướng lệnh của bạn — giá đi ngược dần như vậy chứ không có cú giật "
-                "lớn nào."
+                f"trước, ngược hướng lệnh của bạn — {ending}."
             )
             detail = (
                 f"{lead_detail}: nến {context.local_time_str(key_t)} {drift_word} "
-                f"{_fmt(key_move)} USD mà không có cú giật lớn."
+                f"{_fmt(key_move)} USD; {ending}."
             )
         add(
             "news_drift",
