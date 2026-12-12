@@ -209,3 +209,26 @@ test('D02: maxDrawdownPct tính từ đỉnh equity, không từ số dư ban đ
   approx(st.maxDrawdown, 15000);
   approx(st.maxDrawdownPct, 50, 1e-9, 'sụt 15000 từ đỉnh 30000 = 50%, không phải 150%');
 });
+
+test('V2-01: maxDrawdownPct cập nhật độc lập với maxDrawdown (10.000, lỗ 3.000, thắng lên 100.000, lỗ 5.000)', () => {
+  const acc = new PaperAccount({ balance: 10000, leverage: 100 });
+  const t1 = acc.open({ side: 'buy', lots: 1, price: 2000, spread: 0 });
+  acc.close(t1.id, 1970);
+  approx(acc.balance, 7000, 1e-9, 'lỗ 3.000');
+  approx(acc.stats.maxDrawdown, 3000, 1e-9);
+  approx(acc.stats.maxDrawdownPct, 30, 1e-9, 'sụt 3.000 từ đỉnh 10.000 = 30%');
+  const t2 = acc.open({ side: 'buy', lots: 1, price: 1970, spread: 0 });
+  acc.close(t2.id, 2900);
+  approx(acc.balance, 100000, 1e-9, 'thắng lên 100.000');
+  const t3 = acc.open({ side: 'buy', lots: 1, price: 2900, spread: 0 });
+  acc.close(t3.id, 2850);
+  approx(acc.balance, 95000, 1e-9, 'lỗ 5.000');
+  const st = acc.stats;
+  approx(st.maxDrawdown, 5000, 1e-9, '5.000 > 3.000 nên maxDrawdown USD tăng lên 5.000');
+  approx(
+    st.maxDrawdownPct,
+    30,
+    1e-9,
+    'nhịp giảm 5% từ đỉnh 100.000 không được ghi đè con số 30% cũ'
+  );
+});

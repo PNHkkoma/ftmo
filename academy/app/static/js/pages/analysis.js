@@ -145,6 +145,21 @@ function normalizeFund(raw) {
   return base;
 }
 
+export function buildAnalysisPayload({
+  timeframe,
+  seed,
+  source,
+  fundamentals,
+  bars = null,
+  fromServer = false,
+}) {
+  const payload = { timeframe, seed, source, fundamentals };
+  if (!fromServer && Array.isArray(bars) && bars.length > 0) {
+    payload.bars = bars;
+  }
+  return payload;
+}
+
 export async function render(root) {
   const settings = load('analysis-settings', {}) || {};
   const st = {
@@ -354,12 +369,16 @@ export async function render(root) {
         <p class="an-status">Đang tính toán báo cáo phân tích…</p>
       </section>`;
     try {
-      st.analysis = await api.postAnalysis({
-        timeframe: st.timeframe,
-        seed: st.seed,
-        source: st.source,
-        fundamentals: st.fundamentals,
-      });
+      st.analysis = await api.postAnalysis(
+        buildAnalysisPayload({
+          timeframe: st.timeframe,
+          seed: st.seed,
+          source: st.source,
+          fundamentals: st.fundamentals,
+          bars: st.bars,
+          fromServer: true,
+        })
+      );
       setStatus('');
       renderReport(st.analysis);
     } catch (err) {
@@ -422,12 +441,16 @@ export async function render(root) {
       );
       return;
     }
-    st.analysis = await api.postAnalysis({
-      timeframe: st.timeframe,
-      seed: st.seed,
-      bars: st.bars,
-      fundamentals: st.fundamentals,
-    });
+    st.analysis = await api.postAnalysis(
+      buildAnalysisPayload({
+        timeframe: st.timeframe,
+        seed: st.seed,
+        source: st.source,
+        fundamentals: st.fundamentals,
+        bars: st.bars,
+        fromServer: true,
+      })
+    );
     renderReport(st.analysis);
   }
 

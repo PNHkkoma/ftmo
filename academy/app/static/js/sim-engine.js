@@ -249,7 +249,10 @@ export class PaperAccount {
     const dd = this._peak - eq;
     if (dd > this._maxDD) {
       this._maxDD = dd;
-      this._maxDDPct = this._peak > 0 ? (dd / this._peak) * 100 : 0;
+    }
+    const ddPct = this._peak > 0 ? (dd / this._peak) * 100 : 0;
+    if (ddPct > this._maxDDPct) {
+      this._maxDDPct = ddPct;
     }
   }
 

@@ -415,3 +415,28 @@ def test_api_analysis_real_missing_lower_csv_is_khong_co(tmp_path, monkeypatch, 
     assert data["trend"]["H1"] in TREND_VALUES
     assert "M15 chưa có dữ liệu riêng" in data["summary_vi"]
     market_data.clear_cache()
+
+
+def test_analysis_frontend_payload_real_h1_has_real_m15_trend(
+    tmp_path, monkeypatch, client
+):
+    base = 1735689600
+    h1_lines = _rising_csv_lines(200, 3600, base, 2000.0, 1.0)
+    (tmp_path / "XAUUSD_H1.csv").write_text("\n".join(h1_lines) + "\n", encoding="utf-8")
+    m15_lines = _rising_csv_lines(797, 900, base, 2600.0, -0.5)
+    (tmp_path / "XAUUSD_M15.csv").write_text("\n".join(m15_lines) + "\n", encoding="utf-8")
+    monkeypatch.setenv("MARKET_DATA_DIR", str(tmp_path))
+    market_data.clear_cache()
+    payload = {
+        "timeframe": "H1",
+        "seed": 5,
+        "source": "real",
+        "fundamentals": BULL_FUNDAMENTALS,
+    }
+    data = client.post("/api/analysis", json=payload).json()
+    assert data["trend"]["H1"] == "tang"
+    assert data["trend"]["H4"] == "tang"
+    assert data["trend"]["M15"] == "giam", (
+        "M15 phải lấy từ CSV thật (đang giảm), không phải 'khong_co' hay gộp từ H1"
+    )
+    market_data.clear_cache()
